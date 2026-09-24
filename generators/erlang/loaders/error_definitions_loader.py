@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from ..constants import ERROR_DEFINITIONS_ROOT_DIR, VALID_ERRNO
+from ..constants import ERRNOS, ERROR_DEFINITIONS_ROOT_DIR
 from ..error_args.loader import create_error_arg
 from ..error_definitions import MacroRef, OdError, OdErrorCtx, OdErrorGroup
 
@@ -50,10 +50,10 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
 
     # Validate errno if present
     errno = yaml_data.get("errno")
-    if errno is not None and errno not in VALID_ERRNO:
+    if errno is not None and errno not in ERRNOS:
         raise ValueError(
             f"Invalid errno '{errno}' in {yaml_definition_path}. "
-            f"Must be one of: {', '.join(sorted(VALID_ERRNO))}"
+            f"Must be one of: {', '.join(ERRNOS)}"
         )
 
     return OdError(

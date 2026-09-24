@@ -80,7 +80,7 @@ def test_generator_emits_module_per_error(
     gen_erl.main()
 
     out_dir = tmp_path / "generated" / "erlang"
-    for header in ["errors.hrl", "error_attrs.hrl", "errors.erl", "od_error.erl"]:
+    for header in ["errno.hrl", "errors.hrl", "error_attrs.hrl", "errors.erl", "od_error.erl"]:
         assert (out_dir / header).is_file()
     modules = {path.stem for path in (out_dir / "types").rglob("*.erl")}
     assert modules == {error.type for error in od_errors}

@@ -11,6 +11,7 @@
 - [Type System](#type-system)
   - [Available Types](#available-types)
   - [Adding New Types](#adding-new-types)
+- [POSIX Error Codes](#posix-error-codes)
 - [Code Generation](#code-generation)
   - [Erlang](#erlang)
 - [Development](#development)
@@ -70,7 +71,7 @@ description: >-
 http_code: 401
 
 # (optional, defaults to EINVAL) POSIX error number 
-# (full list available in `generators/erlang/constants.py`)
+# (full list: `ERRNOS` in `generators/erlang/constants.py`, see POSIX Error Codes)
 errno: EACCES
 ```
 
@@ -185,6 +186,20 @@ Required class variables:
   - `json_decoding_strategy`
   - `print_encoding_strategy`
 
+## POSIX Error Codes
+
+`ERRNOS` in `generators/erlang/constants.py` is the single list of POSIX error codes
+known to Onedata. Everything else on the Erlang side is generated from it:
+
+- `errno.hrl` — a `?EXXX` macro per code (plus aliases from `ERRNO_ALIASES`, e.g. `?ENOATTR`);
+- `od_error:errno()` — the type of these codes (and `?OK`);
+- `errors:is_posix_code/1` — `true` for exactly these codes;
+- validation of the `errno` field in error definitions.
+
+Adding a new code means adding it to `ERRNOS` and regenerating `ctool`. A code that has
+to reach Oneclient must also be added to the `Status.Code` enum in `clproto`, which is
+maintained separately.
+
 ## Code Generation
 
 ### Erlang
@@ -210,6 +225,8 @@ repository root. Its only dependency is PyYAML.
 > with the one produced in the dev environment.
 
 Generated components:
+- `errno.hrl`
+  - POSIX error code macros (?EXXX)
 - `errors.hrl`
   - Error macros (?ERR_*)
   - Record definitions

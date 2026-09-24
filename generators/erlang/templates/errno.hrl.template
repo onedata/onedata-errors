@@ -1,0 +1,24 @@
+%%%-------------------------------------------------------------------
+%%% This file has been automatically generated - DO NOT EDIT!!!
+%%%
+%%% @copyright (C) 2026 ACK CYFRONET AGH
+%%% This software is released under the MIT license
+%%% cited in 'LICENSE.txt'.
+%%% @end
+%%%-------------------------------------------------------------------
+%%% @doc
+%%% Macros for POSIX error codes. Their type is od_error:errno().
+%%% @end
+%%%-------------------------------------------------------------------
+
+-ifndef(ERRNO_HRL).
+-define(ERRNO_HRL, 1).
+
+% success status - not an error code (see errors:is_posix_code/1)
+-define(OK, ok).
+
+{errno_macros}
+
+{errno_alias_macros}
+
+-endif.

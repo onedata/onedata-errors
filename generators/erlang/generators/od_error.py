@@ -11,6 +11,7 @@ from typing import TypedDict
 
 from ..constants import INDENT, OD_ERROR_FILE_PATH
 from ..error_definitions import OdError, OdErrorGroup
+from .errno_codes import build_errno_type
 from .utils import write_to_file
 
 
@@ -27,6 +28,7 @@ def generate_od_error_behaviour(template: str, error_groups: list[OdErrorGroup])
 
     content = template.format(
         version=generate_version(),
+        errno_type=build_errno_type(),
         error_group_type_specs="\n\n".join(error_group_type_specs),
         error_group_type_exports=f",\n{INDENT}".join(error_group_type_exports),
     )

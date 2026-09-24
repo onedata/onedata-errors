@@ -18,6 +18,7 @@ OUTPUT_DIR: Final[str] = "generated/erlang"
 ERRORS_HRL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "errors.hrl")
 ERROR_ATTRS_HRL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "error_attrs.hrl")
 ERRORS_ERL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "errors.erl")
+ERRNO_HRL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "errno.hrl")
 OD_ERROR_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "od_error.erl")
 ERROR_TYPES_DIR: Final[str] = os.path.join(OUTPUT_DIR, "types")
 
@@ -43,8 +44,10 @@ HTTP_CODE_TO_MACRO: Final[dict[int, str]] = {
     503: "?HTTP_503_SERVICE_UNAVAILABLE",
 }
 
-# All valid POSIX errno values that can be used in error definitions
-VALID_ERRNO = {
+# POSIX error codes known to Onedata. The single source of the errno.hrl macros,
+# the od_error:errno() type and errors:is_posix_code/1 — adding a code here is enough
+# on the Erlang side (the clproto wire enum is maintained separately).
+ERRNOS: Final[tuple[str, ...]] = (
     "E2BIG",
     "EACCES",
     "EADDRINUSE",
@@ -124,4 +127,9 @@ VALID_ERRNO = {
     "ETXTBSY",
     "EWOULDBLOCK",
     "EXDEV",
+)
+
+# Extra errno.hrl macro names that resolve to one of ERRNOS.
+ERRNO_ALIASES: Final[dict[str, str]] = {
+    "ENOATTR": "ENODATA",
 }

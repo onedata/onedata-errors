@@ -18,6 +18,7 @@ class Templates(NamedTuple):
     errors_erl: str
     od_error: str
     error: str
+    errno_hrl: str
 
 
 def load_templates() -> Templates:
@@ -27,6 +28,7 @@ def load_templates() -> Templates:
         errors_erl=_read_template("errors.erl.template"),
         od_error=_read_template("od_error.erl.template"),
         error=_read_template("error.erl.template"),
+        errno_hrl=_read_template("errno.hrl.template"),
     )
 
 

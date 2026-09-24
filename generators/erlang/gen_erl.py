@@ -10,6 +10,7 @@ import os
 import shutil
 
 from .constants import OUTPUT_DIR
+from .generators.errno_codes import generate_errno_hrl
 from .generators.error_types import generate_error_types
 from .generators.errors_headers import generate_errors_headers
 from .generators.errors_interface import generate_errors_interface_module
@@ -24,6 +25,7 @@ def main() -> None:
     templates = load_templates()
     error_groups = load_error_definitions()
 
+    generate_errno_hrl(templates.errno_hrl)
     generate_errors_headers(error_groups, templates)
     generate_od_error_behaviour(templates.od_error, error_groups)
     generate_errors_interface_module(templates.errors_erl)
