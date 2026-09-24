@@ -4,11 +4,13 @@ These structures are populated from YAML definitions and used by generators
 to produce Erlang code.
 """
 
+from __future__ import annotations
+
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-from typing import List, NamedTuple, Optional, Union
+from typing import NamedTuple
 
 from .error_args.base import ErrorArgType
 
@@ -37,8 +39,8 @@ class OdErrorCtx(NamedTuple):
         macros: List of macro references used in error formatting
     """
 
-    includes: List[str]
-    macros: List[MacroRef]
+    includes: list[str]
+    macros: list[MacroRef]
 
 
 class OdError(NamedTuple):
@@ -63,13 +65,13 @@ class OdError(NamedTuple):
     type: str
     id: str
     description: str
-    http_code: Union[str, int]
-    args: List[ErrorArgType]
+    http_code: str | int
+    args: list[ErrorArgType]
     ctx: OdErrorCtx
-    to_json_impl: Optional[str]
-    from_json_impl: Optional[str]
-    errno: Optional[str]
-    to_errno_impl: Optional[str]
+    to_json_impl: str | None
+    from_json_impl: str | None
+    errno: str | None
+    to_errno_impl: str | None
 
     def get_id_macro(self) -> str:
         """Returns the macro name for error ID."""
@@ -79,7 +81,7 @@ class OdError(NamedTuple):
         """Returns the macro name for error type."""
         return f"ERR_{self.name.upper()}_TYPE"
 
-    def get_args_as_erlang_variable_names(self) -> List[str]:
+    def get_args_as_erlang_variable_names(self) -> list[str]:
         """Returns list of Erlang variable names for error arguments."""
         return [arg.get_erlang_variable_name() for arg in self.args]
 
@@ -109,4 +111,4 @@ class OdErrorGroup(NamedTuple):
     """
 
     name: str
-    errors: List[OdError]
+    errors: list[OdError]

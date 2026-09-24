@@ -13,6 +13,7 @@
   - [Adding New Types](#adding-new-types)
 - [Code Generation](#code-generation)
   - [Erlang](#erlang)
+- [Development](#development)
 
 ## Overview
 
@@ -157,19 +158,25 @@ To handle a new argument type in Erlang generator:
 2. Define class inheriting from `ErrorArgType`:
 
 ```python
+from __future__ import annotations
+
 from typing import ClassVar
+
 from ..base import ErrorArgType
-from ..expressions import SimpleExpression
-from ..translation_strategies import CustomStrategy
+from ..translation.expressions import SimpleExpression
+from ..translation.strategies import CustomStrategy, JsonEncodingStrategy
+
 
 class MyType(ErrorArgType):
     """My custom type."""
-    
+
     fmt_control_sequence: ClassVar[str] = "~ts"
     json_encoding_strategy: ClassVar[JsonEncodingStrategy] = CustomStrategy(
-        SimpleExpression("my_module:to_json({var})")
+        SimpleExpression("my_module:to_json({erl_var})")
     )
 ```
+
+Types are discovered automatically — no registration is needed.
 
 Required class variables:
 - `fmt_control_sequence`: Erlang format string
@@ -182,13 +189,25 @@ Required class variables:
 
 ### Erlang
 
-Requirements:
-- Python >= 3.8
-
-Usage:
 ```bash
 make erlang
 ```
+
+The generator reads `definitions/` and writes to `generated/erlang/`, both relative to the
+repository root. Its only dependency is PyYAML.
+
+> [!IMPORTANT]
+> The generated code is consumed by `ctool`, which keeps this repository as the
+> `onedata_errors` submodule and regenerates the errors on every fresh build
+> (`scripts/generate_errors.sh` → `make erlang`) with the system `python3` of the builder
+> image — currently **Python 3.8** (`onedata/builder:25-1`), without uv. Hence:
+> - `make erlang` runs plain `$(PYTHON)` (default `python3`), not `uv run`;
+> - the code must stay runnable on Python 3.8 — modern typing syntax is fine thanks to
+>   `from __future__ import annotations` (enforced by ruff), newer stdlib APIs are not;
+> - no new runtime dependencies without adding them to the builder image first.
+>
+> `make builder-check` runs the generator in the builder image and compares its output
+> with the one produced in the dev environment.
 
 Generated components:
 - `errors.hrl`
@@ -203,3 +222,19 @@ Generated components:
 - `types/*.erl`
   - Type-specific handling
   - Custom formatting
+
+## Development
+
+The generator follows the Onedata Python project conventions (uv, ruff, mypy, pytest) —
+see the `handbook/python` section of `onedata-dev-documentation`.
+
+```bash
+make sync            # create .venv (uv sync)
+make format          # autofix + format — run before committing
+make check           # lint + test — the full gate
+make builder-check   # generator output on the builder's Python 3.8 (requires docker)
+```
+
+`make help` lists all targets. The tests (`tests/`) check the consistency of error
+definitions (unique ids and names, known HTTP codes, resolvable description placeholders)
+and run the generator end to end.

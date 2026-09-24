@@ -4,3 +4,10 @@ generated
 .vscode
 .idea
 *.iml
+
+.venv
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.coverage
+*-tests-results.xml

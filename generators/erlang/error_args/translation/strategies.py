@@ -1,7 +1,9 @@
 """Encoding/decoding strategies for error argument types."""
 
+from __future__ import annotations
+
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 from abc import ABC, abstractmethod
@@ -16,30 +18,27 @@ from .expressions import (
 )
 
 
-# pylint: disable=too-few-public-methods
 class JsonEncodingStrategy(ABC):
     """Strategy for JSON encoding."""
 
     @abstractmethod
-    def prepare_json_encoding(self, ctx: "JsonEncodingCtx") -> PreparedExpression:
+    def prepare_json_encoding(self, ctx: JsonEncodingCtx) -> PreparedExpression:
         """Prepare expression for JSON encoding."""
 
 
-# pylint: disable=too-few-public-methods
 class JsonDecodingStrategy(ABC):
     """Strategy for JSON decoding."""
 
     @abstractmethod
-    def prepare_json_decoding(self, ctx: "JsonDecodingCtx") -> PreparedExpression:
+    def prepare_json_decoding(self, ctx: JsonDecodingCtx) -> PreparedExpression:
         """Prepare expression for JSON decoding."""
 
 
-# pylint: disable=too-few-public-methods
 class PrintEncodingStrategy(ABC):
     """Strategy for print encoding."""
 
     @abstractmethod
-    def prepare_print_encoding(self, ctx: "PrintEncodingCtx") -> PreparedExpression:
+    def prepare_print_encoding(self, ctx: PrintEncodingCtx) -> PreparedExpression:
         """Prepare expression for print encoding."""
 
 
@@ -90,6 +89,4 @@ class CustomStrategy(JsonEncodingStrategy, JsonDecodingStrategy, PrintEncodingSt
         return PreparedExpression(self.expression, ctx.assign_to)
 
 
-CSVPrintEncodingStrategy = CustomStrategy(
-    SimpleExpression("od_error:format_csv({json_var})")
-)
+CSVPrintEncodingStrategy = CustomStrategy(SimpleExpression("od_error:format_csv({json_var})"))

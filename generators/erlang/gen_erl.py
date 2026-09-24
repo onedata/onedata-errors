@@ -1,7 +1,9 @@
 """Generator of onedata errors for erlang."""
 
+from __future__ import annotations
+
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import os
@@ -16,7 +18,7 @@ from .loaders.error_definitions_loader import load_error_definitions
 from .loaders.template_loader import load_templates
 
 
-def main():
+def main() -> None:
     clean_output_dir()
 
     templates = load_templates()

@@ -1,12 +1,14 @@
 """Generator for individual error modules."""
 
+from __future__ import annotations
+
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import os
 import re
-from typing import Dict, List, NamedTuple, Tuple
+from typing import NamedTuple
 
 from ..constants import ERROR_TYPES_DIR, HTTP_CODE_TO_MACRO, INDENT
 from ..error_definitions import OdError, OdErrorGroup
@@ -16,12 +18,12 @@ from .utils import write_to_file
 class FormatPlaceholders(NamedTuple):
     """Container for format placeholders and their mappings."""
 
-    placeholders: List[str]
-    fmt_vars: Dict[str, str]
-    control_sequences: Dict[str, str]
+    placeholders: list[str]
+    fmt_vars: dict[str, str]
+    control_sequences: dict[str, str]
 
 
-def generate_error_types(error_groups: List[OdErrorGroup], template: str) -> None:
+def generate_error_types(error_groups: list[OdErrorGroup], template: str) -> None:
     """Generate individual error type modules for each error group."""
     for group in error_groups:
         group_dir = os.path.join(ERROR_TYPES_DIR, group.name)
@@ -61,10 +63,10 @@ def _generate_to_json_callback(od_error: OdError) -> str:
             f"to_json(?{od_error.get_new_macro()}) ->\n",
             *encoding_tokens,
             f"{INDENT}#{{\n",
-            f'{2*INDENT}<<"id">> => ?{od_error.get_id_macro()},\n',
-            f'{2*INDENT}<<"ctx">> => od_error:ctx_to_json(ErrorCtx),\n',
+            f'{2 * INDENT}<<"id">> => ?{od_error.get_id_macro()},\n',
+            f'{2 * INDENT}<<"ctx">> => od_error:ctx_to_json(ErrorCtx),\n',
             *details_tokens,
-            f'{2*INDENT}<<"description">> => ',
+            f'{2 * INDENT}<<"description">> => ',
             *description_tokens,
             f"{INDENT}}}.",
         ]
@@ -73,8 +75,8 @@ def _generate_to_json_callback(od_error: OdError) -> str:
 
 def _collect_format_placeholders(od_error: OdError) -> FormatPlaceholders:
     fmt_placeholders = re.findall(r"\{(\w+)\}", od_error.description)
-    fmt_vars: Dict[str, str] = {}
-    control_sequences: Dict[str, str] = {}
+    fmt_vars: dict[str, str] = {}
+    control_sequences: dict[str, str] = {}
 
     for macro in od_error.ctx.macros:
         if macro.alias in fmt_placeholders:
@@ -86,26 +88,22 @@ def _collect_format_placeholders(od_error: OdError) -> FormatPlaceholders:
 
 def _generate_encoding_and_details(
     od_error: OdError, fmt_info: FormatPlaceholders
-) -> Tuple[List[str], List[str]]:
-    encoding_tokens: List[str] = []
-    details_tokens: List[str] = []
+) -> tuple[list[str], list[str]]:
+    encoding_tokens: list[str] = []
+    details_tokens: list[str] = []
 
     if not od_error.args:
         return encoding_tokens, details_tokens
 
-    details_tokens.append(f'{2*INDENT}<<"details">> => #{{\n')
+    details_tokens.append(f'{2 * INDENT}<<"details">> => #{{\n')
 
     for arg in od_error.args:
-        arg_encoding = arg.generate_to_json_encoding(
-            is_printed=arg.name in fmt_info.placeholders
-        )
+        arg_encoding = arg.generate_to_json_encoding(is_printed=arg.name in fmt_info.placeholders)
 
         if arg_encoding.tokens:
             encoding_tokens.extend(arg_encoding.tokens)
 
-        details_tokens.extend(
-            [3 * INDENT, f'<<"{arg.name}">> => {arg_encoding.json_var}', ",\n"]
-        )
+        details_tokens.extend([3 * INDENT, f'<<"{arg.name}">> => {arg_encoding.json_var}', ",\n"])
 
         if arg_encoding.print_var:
             fmt_info.fmt_vars[arg.name] = arg_encoding.print_var
@@ -114,7 +112,7 @@ def _generate_encoding_and_details(
     if encoding_tokens:
         encoding_tokens.append("\n")
 
-    details_tokens[-1] = f"\n{2*INDENT}}},\n"
+    details_tokens[-1] = f"\n{2 * INDENT}}},\n"
 
     return encoding_tokens, details_tokens
 
@@ -122,7 +120,7 @@ def _generate_encoding_and_details(
 def _generate_description_tokens(
     description: str,
     fmt_info: FormatPlaceholders,
-) -> List[str]:
+) -> list[str]:
     if fmt_info.placeholders:
         fmt_str = (
             description.replace("\n", "\\n")
@@ -134,11 +132,11 @@ def _generate_description_tokens(
         )
         return [
             "od_error:format_description(\n",
-            f'{3*INDENT}"{fmt_str}",\n',
-            f"{3*INDENT}[",
+            f'{3 * INDENT}"{fmt_str}",\n',
+            f"{3 * INDENT}[",
             fmt_vars,
             "]\n",
-            f"{2*INDENT})\n",
+            f"{2 * INDENT})\n",
         ]
 
     description = description.replace("\n", "\\n").replace('"', '\\"')
@@ -170,7 +168,7 @@ def _generate_default_from_json(od_error: OdError) -> str:
     return "".join(tokens)
 
 
-def _generate_args_decoding(od_error: OdError) -> List[str]:
+def _generate_args_decoding(od_error: OdError) -> list[str]:
     """Generate tokens for decoding error arguments from JSON."""
     details_var = "DetailsJson"
     tokens = [f'{INDENT}{details_var} = maps:get(<<"details">>, OdErrorJson']
@@ -215,6 +213,4 @@ def _generate_to_errno_callback(od_error: OdError) -> str:
             ]
         )
 
-    return "".join(
-        ["-spec to_errno(t()) -> false.\n", "to_errno(_) ->\n", f"{INDENT}false."]
-    )
+    return "".join(["-spec to_errno(t()) -> false.\n", "to_errno(_) ->\n", f"{INDENT}false."])

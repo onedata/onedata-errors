@@ -1,11 +1,13 @@
 """Module responsible for loading error definitions from YAML files."""
 
+from __future__ import annotations
+
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import os
-from typing import Dict, List, Optional
+from typing import Any
 
 import yaml
 
@@ -14,7 +16,7 @@ from ..error_args.loader import create_error_arg
 from ..error_definitions import MacroRef, OdError, OdErrorCtx, OdErrorGroup
 
 
-def load_error_definitions() -> List[OdErrorGroup]:
+def load_error_definitions() -> list[OdErrorGroup]:
     """Loads all error definitions groups from definitions directory."""
     error_groups = [
         _create_error_group(parent_dir_path, sorted(file_names))
@@ -24,7 +26,7 @@ def load_error_definitions() -> List[OdErrorGroup]:
     return sorted(error_groups, key=lambda x: x.name)
 
 
-def _create_error_group(parent_dir_path: str, file_names: List[str]) -> OdErrorGroup:
+def _create_error_group(parent_dir_path: str, file_names: list[str]) -> OdErrorGroup:
     od_errors = []
     for file_name in file_names:
         od_error = _load_error_definition(os.path.join(parent_dir_path, file_name))
@@ -37,7 +39,7 @@ def _create_error_group(parent_dir_path: str, file_names: List[str]) -> OdErrorG
     )
 
 
-def _load_error_definition(yaml_definition_path: str) -> Optional[OdError]:
+def _load_error_definition(yaml_definition_path: str) -> OdError | None:
     yaml_data = _read_yaml_file(yaml_definition_path)
     error_name = _extract_error_name(yaml_definition_path)
     args = [create_error_arg(arg) for arg in yaml_data.get("args", [])]
@@ -69,16 +71,17 @@ def _load_error_definition(yaml_definition_path: str) -> Optional[OdError]:
     )
 
 
-def _read_yaml_file(file_path: str) -> Dict:
-    with open(file_path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+def _read_yaml_file(file_path: str) -> dict[str, Any]:
+    with open(file_path, encoding="utf-8") as f:
+        data: dict[str, Any] = yaml.safe_load(f)
+    return data
 
 
 def _extract_error_name(file_path: str) -> str:
     return os.path.splitext(os.path.basename(file_path))[0]
 
 
-def _load_error_ctx(yaml_data: Dict) -> OdErrorCtx:
+def _load_error_ctx(yaml_data: dict) -> OdErrorCtx:
     includes = []
     macros = []
 
@@ -90,7 +93,7 @@ def _load_error_ctx(yaml_data: Dict) -> OdErrorCtx:
     return OdErrorCtx(includes=includes, macros=macros)
 
 
-def _load_macro(macro_yaml: Dict) -> MacroRef:
+def _load_macro(macro_yaml: dict) -> MacroRef:
     return MacroRef(
         alias=macro_yaml["alias"],
         ref=macro_yaml["ref"],

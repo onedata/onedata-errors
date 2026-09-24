@@ -1,22 +1,22 @@
 """Expression models for error argument types."""
 
+from __future__ import annotations
+
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
-from typing import List, Tuple
 
 from .context import TranslationContext
 from .line import Line, LineEnding
 
 
-# pylint: disable=too-few-public-methods
 class Expression(ABC):
     """Base class for Erlang expressions."""
 
-    def build(self, ctx: "TranslationContext") -> List[Line]:
+    def build(self, ctx: TranslationContext) -> list[Line]:
         """Build code lines with optional assignment."""
         # Save assign_to and clear it before _build
         nested_ctx = ctx.with_assign_to(None)
@@ -27,14 +27,12 @@ class Expression(ABC):
 
         # Add assignment only to the first line
         if ctx.assign_to:
-            lines[0] = replace(
-                lines[0], content=f"{ctx.assign_to} = {lines[0].content}"
-            )
+            lines[0] = replace(lines[0], content=f"{ctx.assign_to} = {lines[0].content}")
 
         return lines
 
     @abstractmethod
-    def _build(self, ctx: "TranslationContext") -> List[Line]:
+    def _build(self, ctx: TranslationContext) -> list[Line]:
         """Build code lines without assignment handling."""
 
 
@@ -42,7 +40,7 @@ class Expression(ABC):
 class PreparedExpression:
     """Result of expression preparation phase."""
 
-    expression: "Expression"
+    expression: Expression
     target_var: str
 
 
@@ -55,14 +53,13 @@ class CodeLine:
     ending: LineEnding = ""
 
 
-# pylint: disable=too-few-public-methods
 class CodeLines(Expression):
     """Expression composed of multiple lines with support for variable interpolation."""
 
-    def __init__(self, lines: List[CodeLine]):
+    def __init__(self, lines: list[CodeLine]):
         self.lines = lines
 
-    def _build(self, ctx: TranslationContext) -> List[Line]:
+    def _build(self, ctx: TranslationContext) -> list[Line]:
         result = []
         for code_line in self.lines:
             result.append(
@@ -75,18 +72,17 @@ class CodeLines(Expression):
         return result
 
 
-# pylint: disable=too-few-public-methods
 class NoopExpression(Expression):
     """Expression that generates no code."""
 
-    def _build(self, _ctx: TranslationContext) -> List[Line]:
+    def _build(self, _ctx: TranslationContext) -> list[Line]:
         return []
 
 
 class FunCallExpression(Expression):
     """Expression representing a function call with module, function and arguments."""
 
-    def __init__(self, module: str, function: str, args: List[str]):
+    def __init__(self, module: str, function: str, args: list[str]):
         self.module = module
         self.function = function
         self.args = args
@@ -95,33 +91,31 @@ class FunCallExpression(Expression):
         """Check if expression is just a function call with single variable."""
         return len(self.args) == 1
 
-    def _build(self, ctx: TranslationContext) -> List[Line]:
+    def _build(self, ctx: TranslationContext) -> list[Line]:
         formatted_args = [ctx.format_template(arg) for arg in self.args]
         expr = f"{self.module}:{self.function}({', '.join(formatted_args)})"
         return [Line(expr, ending=",", indent_level=ctx.indent_level)]
 
 
-# pylint: disable=too-few-public-methods
 class SimpleExpression(Expression):
     """Single line expression."""
 
     def __init__(self, template: str):
         self.template = template
 
-    def _build(self, ctx: TranslationContext) -> List[Line]:
+    def _build(self, ctx: TranslationContext) -> list[Line]:
         expr = ctx.format_template(self.template)
         return [Line(expr, ending=",", indent_level=ctx.indent_level)]
 
 
-# pylint: disable=too-few-public-methods
 class ListMapExpression(Expression):
     """List map expression."""
 
-    def __init__(self, fun_clauses: List[Tuple[str, Expression]], input_template: str):
+    def __init__(self, fun_clauses: list[tuple[str, Expression]], input_template: str):
         self.fun_clauses = fun_clauses
         self.input_template = input_template
 
-    def _build(self, ctx: TranslationContext) -> List[Line]:
+    def _build(self, ctx: TranslationContext) -> list[Line]:
         lines = [Line("lists:map(fun", indent_level=ctx.indent_level)]
 
         for i, (pattern, expr) in enumerate(self.fun_clauses):
@@ -138,14 +132,11 @@ class ListMapExpression(Expression):
 
         input_list = ctx.format_template(self.input_template)
 
-        lines.append(
-            Line(f"end, {input_list})", ending=",", indent_level=ctx.indent_level)
-        )
+        lines.append(Line(f"end, {input_list})", ending=",", indent_level=ctx.indent_level))
 
         return lines
 
 
-# pylint: disable=too-few-public-methods
 class ListMapFunRefExpression(Expression):
     """List map with function reference expression."""
 
@@ -154,7 +145,7 @@ class ListMapFunRefExpression(Expression):
         self.function = function
         self.input_template = input_template
 
-    def _build(self, ctx: TranslationContext) -> List[Line]:
+    def _build(self, ctx: TranslationContext) -> list[Line]:
         input_list = ctx.format_template(self.input_template)
 
         return [
@@ -166,15 +157,14 @@ class ListMapFunRefExpression(Expression):
         ]
 
 
-# pylint: disable=too-few-public-methods
 class CaseExpression(Expression):
     """Case expression."""
 
-    def __init__(self, match_template: str, clauses: List[Tuple[str, Expression]]):
+    def __init__(self, match_template: str, clauses: list[tuple[str, Expression]]):
         self.match_template = match_template
         self.clauses = clauses
 
-    def _build(self, ctx: TranslationContext) -> List[Line]:
+    def _build(self, ctx: TranslationContext) -> list[Line]:
         match_var = ctx.format_template(self.match_template)
 
         lines = [Line(f"case {match_var} of", indent_level=ctx.indent_level)]

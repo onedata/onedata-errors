@@ -1,11 +1,12 @@
 """Base class and common utilities for error argument types."""
 
+from __future__ import annotations
+
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-from abc import ABC
-from typing import ClassVar, List, NamedTuple, Optional
+from typing import ClassVar, NamedTuple
 
 from .translation.context import JsonDecodingCtx, JsonEncodingCtx, PrintEncodingCtx
 from .translation.line import Line
@@ -22,12 +23,12 @@ INDENT: str = 4 * " "
 
 
 class ErrorArgToJsonEncoding(NamedTuple):
-    tokens: List[str]
+    tokens: list[str]
     json_var: str
-    print_var: Optional[str]
+    print_var: str | None
 
 
-class ErrorArgType(ABC):
+class ErrorArgType:
     """Base class for all error argument types."""
 
     # Default values for class attributes
@@ -36,9 +37,7 @@ class ErrorArgType(ABC):
     print_encoding_strategy: ClassVar[PrintEncodingStrategy] = DirectStrategy()
     json_decoding_strategy: ClassVar[JsonDecodingStrategy] = DirectStrategy()
 
-    def __init__(
-        self, name: str, nullable: bool = False, print_if_null: Optional[str] = None
-    ) -> None:
+    def __init__(self, name: str, nullable: bool = False, print_if_null: str | None = None) -> None:
         self.name = name
         self.nullable = nullable
         self.print_if_null = print_if_null
@@ -60,13 +59,9 @@ class ErrorArgType(ABC):
                 is_printed=is_printed, indent_level=indent_level
             )
 
-        return self._generate_to_json_encoding(
-            is_printed=is_printed, indent_level=indent_level
-        )
+        return self._generate_to_json_encoding(is_printed=is_printed, indent_level=indent_level)
 
-    def generate_from_json_decoding(
-        self, *, details_var: str, indent_level: int = 1
-    ) -> List[str]:
+    def generate_from_json_decoding(self, *, details_var: str, indent_level: int = 1) -> list[str]:
         indent_0 = indent_level * INDENT
         indent_1 = (indent_level + 1) * INDENT
         indent_2 = (indent_level + 2) * INDENT
@@ -92,9 +87,7 @@ class ErrorArgType(ABC):
             json_var = f"{erl_var}Json"
 
             if self.nullable:
-                tokens.extend(
-                    [indent_0, erl_var, " = case ", *maps_get_tokens, " of\n"]
-                )
+                tokens.extend([indent_0, erl_var, " = case ", *maps_get_tokens, " of\n"])
                 tokens.extend([indent_1, "null ->\n", indent_2, "undefined;\n"])
                 tokens.extend([indent_1, json_var, " ->\n"])
                 tokens.extend(
@@ -148,9 +141,7 @@ class ErrorArgType(ABC):
                 ),
                 indent_level=indent_level,
             )
-            print_result = self.print_encoding_strategy.prepare_print_encoding(
-                print_ctx
-            )
+            print_result = self.print_encoding_strategy.prepare_print_encoding(print_ctx)
             tokens.extend(self._format_lines(print_result.expression.build(print_ctx)))
             print_var = print_result.target_var
 
@@ -164,9 +155,7 @@ class ErrorArgType(ABC):
         self, *, is_printed: bool = False, indent_level: int = 1
     ) -> ErrorArgToJsonEncoding:
         if self.print_if_null and is_printed:
-            return self._generate_nullable_print_if_null_encoding(
-                indent_level=indent_level
-            )
+            return self._generate_nullable_print_if_null_encoding(indent_level=indent_level)
 
         strategy = (
             type(self.json_encoding_strategy),
@@ -241,9 +230,7 @@ class ErrorArgType(ABC):
     def _generate_nullable_direct_json_and_print_from_json_encoding(
         self, *, indent_level: int
     ) -> ErrorArgToJsonEncoding:
-        encoding = self._generate_nullable_direct_json_encoding(
-            indent_level=indent_level
-        )
+        encoding = self._generate_nullable_direct_json_encoding(indent_level=indent_level)
         return encoding._replace(print_var=encoding.json_var)
 
     def _generate_nullable_direct_json_and_custom_print_encoding(
@@ -306,9 +293,7 @@ class ErrorArgType(ABC):
     def _generate_nullable_custom_json_and_print_from_json_encoding(
         self, *, indent_level: int
     ) -> ErrorArgToJsonEncoding:
-        encoding = self._generate_nullable_custom_json_encoding(
-            indent_level=indent_level
-        )
+        encoding = self._generate_nullable_custom_json_encoding(indent_level=indent_level)
         return encoding._replace(print_var=encoding.json_var)
 
     def _generate_nullable_custom_json_and_direct_print_encoding(
@@ -385,18 +370,17 @@ class ErrorArgType(ABC):
             print_var=print_var,
         )
 
-    # pylint: disable=too-many-arguments
     def _generate_nullable_case_statement(
         self,
         *,
         erl_var: str,
         json_var: str,
-        print_var: Optional[str] = None,
+        print_var: str | None = None,
         indent_level: int,
-        encoding_tokens: List[str],
-        json_case_var: Optional[str] = None,
-        print_case_var: Optional[str] = None,
-    ) -> List[str]:
+        encoding_tokens: list[str],
+        json_case_var: str | None = None,
+        print_case_var: str | None = None,
+    ) -> list[str]:
         indent_0 = indent_level * INDENT
         indent_1 = (indent_level + 1) * INDENT
         indent_2 = (indent_level + 2) * INDENT
@@ -458,21 +442,15 @@ class ErrorArgType(ABC):
     }
 
     def _generate_custom_json_decoding(
-        self, *, json_var: str, assign_to: Optional[str] = None, indent_level: int = 1
-    ) -> List[str]:
+        self, *, json_var: str, assign_to: str | None = None, indent_level: int = 1
+    ) -> list[str]:
         if not isinstance(self.json_decoding_strategy, CustomStrategy):
             raise ValueError("This should never happen")
 
-        ctx = JsonDecodingCtx(
-            json_var=json_var, assign_to=assign_to, indent_level=indent_level
-        )
-        # pylint: disable=no-member
+        ctx = JsonDecodingCtx(json_var=json_var, assign_to=assign_to, indent_level=indent_level)
         return self._format_lines(self.json_decoding_strategy.expression.build(ctx))
 
     @staticmethod
-    def _format_lines(lines: List[Line]) -> List[str]:
+    def _format_lines(lines: list[Line]) -> list[str]:
         """Format lines with proper indentation."""
-        return [
-            f"{INDENT * line.indent_level}{line.content}{line.ending}\n"
-            for line in lines
-        ]
+        return [f"{INDENT * line.indent_level}{line.content}{line.ending}\n" for line in lines]

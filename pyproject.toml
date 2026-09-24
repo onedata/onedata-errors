@@ -1,0 +1,73 @@
+[project]
+name = "onedata-errors"
+version = "0.1.0"
+description = "Onedata error definitions and generators of error-handling code"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE.txt" }
+
+# The generator is not distributed as a package: ctool runs it straight from its
+# `onedata_errors` submodule (`make erlang`) with the builder image's system python3,
+# which provides these deps via pip. Keep this list in sync with that image.
+dependencies = [
+    "PyYAML>=6.0",
+]
+
+[project.urls]
+Homepage = "https://onedata.org"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.15",
+    "mypy>=2.1",
+    "pytest>=8",
+    "pytest-cov>=5",
+    "types-PyYAML",
+]
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Tool configuration
+# ─────────────────────────────────────────────────────────────────────────────
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# KNOB: the generator must still run on python 3.8 — ctool regenerates errors on every
+# fresh build with the system python3 of onedata/builder:25-1 (Ubuntu 20.04). ruff then
+# flags syntax newer than 3.8 there; `make builder-check` covers the stdlib. Drop this
+# once the builder moves to a newer python.
+per-file-target-version = { "generators/**" = "py38" }
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "PL"]
+ignore = [
+    "PLR0913",  # too-many-arguments — keyword-only code-building helpers are intentional
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**/*.py" = [
+    "PLR2004",  # magic numbers are the point of test assertions
+    "PLC0415",  # imports inside test functions are fine for locality
+]
+
+[tool.ruff.lint.isort]
+# KNOB: lazy annotations let the code use modern typing syntax (`list[str]`, `X | None`)
+# while running on python 3.8 (see target-version above).
+required-imports = ["from __future__ import annotations"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_unused_configs = true
+warn_return_any = true
+no_implicit_optional = true
+strict_equality = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+testpaths = ["tests"]
+# KNOB: `generators` is imported from the repo root (not installed), as ctool does it
+pythonpath = ["."]

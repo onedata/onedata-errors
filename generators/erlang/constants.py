@@ -1,11 +1,13 @@
 """Constants used in Erlang code generation."""
 
+from __future__ import annotations
+
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import os
-from typing import Dict, Final
+from typing import Final
 
 # Directory paths
 ERROR_DEFINITIONS_ROOT_DIR: Final[str] = "definitions"
@@ -24,7 +26,7 @@ INDENT: Final[str] = 4 * " "
 HORIZONTAL_COMMENT_LINE: Final[str] = "%%" + 68 * "-"
 
 # HTTP status code mapping to Erlang macros
-HTTP_CODE_TO_MACRO: Final[Dict[int, str]] = {
+HTTP_CODE_TO_MACRO: Final[dict[int, str]] = {
     400: "?HTTP_400_BAD_REQUEST",
     401: "?HTTP_401_UNAUTHORIZED",
     403: "?HTTP_403_FORBIDDEN",
