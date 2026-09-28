@@ -1,25 +1,26 @@
 """Generator for od_error.erl file."""
 
+from __future__ import annotations
+
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import subprocess
-from typing import Dict, List, Tuple, TypedDict
+from typing import TypedDict
 
 from ..constants import INDENT, OD_ERROR_FILE_PATH
 from ..error_definitions import OdError, OdErrorGroup
+from .errno_codes import build_errno_type
 from .utils import write_to_file
 
 
 class GroupTree(TypedDict):
-    errors: List[OdError]
-    subgroups: Dict[str, "GroupTree"]
+    errors: list[OdError]
+    subgroups: dict[str, GroupTree]
 
 
-def generate_od_error_behaviour(
-    template: str, error_groups: List[OdErrorGroup]
-) -> None:
+def generate_od_error_behaviour(template: str, error_groups: list[OdErrorGroup]) -> None:
     """Generate od_error.erl behaviour file from template."""
     error_group_type_specs, error_group_type_exports = _generate_error_group_type_specs(
         error_groups
@@ -27,6 +28,7 @@ def generate_od_error_behaviour(
 
     content = template.format(
         version=generate_version(),
+        errno_type=build_errno_type(),
         error_group_type_specs="\n\n".join(error_group_type_specs),
         error_group_type_exports=f",\n{INDENT}".join(error_group_type_exports),
     )
@@ -34,8 +36,8 @@ def generate_od_error_behaviour(
 
 
 def _generate_error_group_type_specs(
-    error_groups: List[OdErrorGroup],
-) -> Tuple[List[str], List[str]]:
+    error_groups: list[OdErrorGroup],
+) -> tuple[list[str], list[str]]:
     """Generate hierarchical type specs for error groups."""
     group_tree: GroupTree = {"errors": [], "subgroups": {}}
     for group in error_groups:
@@ -52,8 +54,8 @@ def _generate_error_group_type_specs(
 
 
 def _generate_type_specs_from_tree(
-    tree: Dict[str, GroupTree], prefix: str = ""
-) -> Tuple[List[str], List[str]]:
+    tree: dict[str, GroupTree], prefix: str = ""
+) -> tuple[list[str], list[str]]:
     """Recursively generate type specs from group tree."""
     specs = []
     exports = []
@@ -74,9 +76,7 @@ def _generate_type_specs_from_tree(
 
         # Add errors directly from this group
         if group_data["errors"]:
-            error_types = [
-                f"{INDENT}{error.type}:t()" for error in group_data["errors"]
-            ]
+            error_types = [f"{INDENT}{error.type}:t()" for error in group_data["errors"]]
             type_parts.extend(error_types)
 
         # TODO VFS-12637 - remove this case after removing deprecated errors

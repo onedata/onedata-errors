@@ -1,61 +1,81 @@
-.PHONY: format black-check static-analysis type-check lint clean erlang
+PKG  := generators
+REPO := onedata-errors
 
+# ctool regenerates errors with this image's system python3 (see `builder-check`)
+BUILDER_IMAGE := onedata/builder:25-1
+# `erlang` must run without uv — ctool calls it with the builder's python3 (PYTHON=python3)
 PYTHON ?= python3
-STATIC_ANALYSER_IMAGE := "docker.onedata.org/python_static_analyser:v8"
-SRC_FILES := generators/
 
 UID := $(shell id -u)
 GID := $(shell id -g)
 
-define docker_run
-	docker run --rm -i -v $(CURDIR):$(CURDIR) -w $(CURDIR) -u $(UID):$(GID) $(STATIC_ANALYSER_IMAGE) $1
-endef
+.DEFAULT_GOAL := help
+.PHONY: help sync format format-check static-analysis type-check lint test check builder-check \
+        erlang clean
 
-bold := $(shell tput bold)
-normal := $(shell tput sgr0)
-blue := $(shell tput setaf 4)
+# no TERM when ctool runs `make erlang` in the builder
+bold := $(shell tput bold 2>/dev/null)
+normal := $(shell tput sgr0 2>/dev/null)
+blue := $(shell tput setaf 4 2>/dev/null)
 
-# Function to print target name
 define print_target
 	@echo ""
 	@echo "$(blue)$(bold)$@:$(normal)"
 endef
 
-##
-## Formatting
-##
+# `make help` groups targets by `##@ section` banners and lists each `target: ## description`.
+help:
+	@awk 'BEGIN{FS=":.*## "} /^##@ /{printf "\n%s:\n",substr($$0,5)} /^[a-z][a-zA-Z0-9_-]*:.*## /{printf "  %-20s %s\n",$$1,$$2}' $(MAKEFILE_LIST)
 
-format:
+##@ dev
+
+sync: ## install deps into .venv
 	$(call print_target)
-	$(call docker_run, isort $(SRC_FILES) --settings-file .pyproject.toml)
-	$(call docker_run, black $(SRC_FILES) --config .pyproject.toml)
+	uv sync
 
-##
-## Linting
-##
-
-black-check:
+format: ## ruff format + autofix
 	$(call print_target)
-	$(call docker_run, black $(SRC_FILES) --config .pyproject.toml --check) || (echo "Code failed Black format checking. Please run 'make format' before committing your changes."; exit 1)
+	uv run ruff format .
+	uv run ruff check --fix .
 
-static-analysis:
+format-check: ## ruff format --check (CI gate)
 	$(call print_target)
-	$(call docker_run, pylint $(SRC_FILES) --output-format=colorized --recursive=y --py-version=3.8 --rcfile=/tmp/rc_file)
+	uv run ruff format --check . || (echo "Code failed Ruff format checking. Please run 'make format' before committing your changes."; exit 1)
 
-type-check:
+static-analysis: ## ruff check
 	$(call print_target)
-	$(call docker_run, mypy $(SRC_FILES) --disable-error-code=import-untyped)
+	uv run ruff check .
 
-lint: black-check static-analysis type-check
+type-check: ## mypy
+	$(call print_target)
+	uv run mypy $(PKG)
+
+lint: format-check static-analysis type-check ## format-check + static-analysis + type-check
 	@:
 
-##
-## Generating
-##
+test: ## pytest (+ coverage, junit for CI)
+	$(call print_target)
+	uv run pytest --cov=$(PKG) --cov-report=term-missing --junitxml=$(REPO)-tests-results.xml
 
-clean:
-	@rm -rf generated
-	@echo "Cleaned generated files."
+check: lint test ## lint + test
+	@:
 
-erlang:
+builder-check: ## generate with the builder image's python3 and compare with the .venv output
+	$(call print_target)
+	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	docker run --rm -v $(CURDIR):$(CURDIR) -w $(CURDIR) -u $(UID):$(GID) $(BUILDER_IMAGE) \
+		python3 -m generators.erlang.gen_erl; \
+	mv generated "$$tmp/builder"; \
+	uv run python -m generators.erlang.gen_erl; \
+	diff -r "$$tmp/builder" generated && echo "builder output matches"
+
+##@ generating
+
+erlang: ## generate Erlang code into generated/erlang
 	$(PYTHON) -m generators.erlang.gen_erl
+
+##@ housekeeping
+
+clean: ## remove generated code, tool caches and test results
+	rm -rf generated .ruff_cache .mypy_cache .pytest_cache .coverage $(REPO)-tests-results.xml
+	@find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true

@@ -1,7 +1,9 @@
 """DNS servers argument type."""
 
+from __future__ import annotations
+
 __author__ = "Bartosz Walkowicz"
-__copyright__ = "Copyright (C) 2024 ACK CYFRONET AGH"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 from typing import ClassVar
@@ -42,9 +44,7 @@ class DnsServers(ErrorArgType):
                 (DNS_DEFAULTS, SimpleExpression("default")),
                 (
                     "Ip",
-                    SimpleExpression(
-                        "element(2, {{ok, _}} = ip_utils:to_ip4_address(Ip))"
-                    ),
+                    SimpleExpression("element(2, {{ok, _}} = ip_utils:to_ip4_address(Ip))"),
                 ),
             ],
             input_template="{json_var}",

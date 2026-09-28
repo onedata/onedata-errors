@@ -55,8 +55,7 @@ is_known_error(_) -> false.
 
 
 -spec is_posix_code(term()) -> boolean().
-is_posix_code(ErrorCode) ->
-    ordsets:is_element(ErrorCode, ?ERROR_CODES).
+{is_posix_code_clauses}
 
 
 -spec to_json
