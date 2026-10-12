@@ -33,10 +33,10 @@ sync: ## install deps into .venv
 	$(call print_target)
 	uv sync
 
-format: ## ruff format + autofix
+format: ## ruff autofix + format
 	$(call print_target)
-	uv run ruff format .
 	uv run ruff check --fix .
+	uv run ruff format .
 
 format-check: ## ruff format --check (CI gate)
 	$(call print_target)

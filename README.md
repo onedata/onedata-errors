@@ -242,8 +242,8 @@ Generated components:
 
 ## Development
 
-The generator follows the Onedata Python project conventions (uv, ruff, mypy, pytest) —
-see the `handbook/python` section of `onedata-dev-documentation`.
+The generator is a [uv](https://docs.astral.sh/uv/) project, linted and formatted with
+ruff, type-checked with mypy, and tested with pytest:
 
 ```bash
 make sync            # create .venv (uv sync)

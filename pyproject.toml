@@ -32,11 +32,13 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-# KNOB: the generator must still run on python 3.8 — ctool regenerates errors on every
+# The generator must still run on python 3.8 — ctool regenerates errors on every
 # fresh build with the system python3 of onedata/builder:25-1 (Ubuntu 20.04). ruff then
 # flags syntax newer than 3.8 there; `make builder-check` covers the stdlib. Drop this
 # once the builder moves to a newer python.
 per-file-target-version = { "generators/**" = "py38" }
+# Without this, `ruff format` rewrites the Python blocks of Markdown files
+extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "UP", "B", "SIM", "PL"]
@@ -51,7 +53,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-# KNOB: lazy annotations let the code use modern typing syntax (`list[str]`, `X | None`)
+# Lazy annotations let the code use modern typing syntax (`list[str]`, `X | None`)
 # while running on python 3.8 (see target-version above).
 required-imports = ["from __future__ import annotations"]
 
@@ -61,13 +63,11 @@ warn_redundant_casts = true
 warn_unused_ignores = true
 warn_unused_configs = true
 warn_return_any = true
-no_implicit_optional = true
 strict_equality = true
 disallow_untyped_defs = true
-disallow_incomplete_defs = true
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"
 testpaths = ["tests"]
-# KNOB: `generators` is imported from the repo root (not installed), as ctool does it
+# `generators` is imported from the repo root (not installed), as ctool does it
 pythonpath = ["."]
