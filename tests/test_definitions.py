@@ -15,6 +15,7 @@ import pytest
 from generators.erlang import gen_erl
 from generators.erlang.constants import HTTP_CODE_TO_MACRO
 from generators.erlang.error_definitions import OdError
+from generators.erlang.generators.od_error import build_http_code_type, generate_version
 from generators.erlang.loaders.error_definitions_loader import load_error_definitions
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +56,13 @@ def test_http_codes_are_known(od_errors: list[OdError]) -> None:
     assert not unknown
 
 
+def test_http_code_type_covers_all_known_codes() -> None:
+    http_code_type = build_http_code_type()
+
+    assert [int(code) for code in re.findall(r"\d+", http_code_type)] == sorted(HTTP_CODE_TO_MACRO)
+    assert http_code_type.endswith(".")
+
+
 def test_description_is_given_unless_to_json_is_custom(od_errors: list[OdError]) -> None:
     missing = [e.name for e in od_errors if not e.description and not e.to_json_impl]
     assert not missing
@@ -84,3 +92,64 @@ def test_generator_emits_module_per_error(
         assert (out_dir / header).is_file()
     modules = {path.stem for path in (out_dir / "types").rglob("*.erl")}
     assert modules == {error.type for error in od_errors}
+
+
+def test_tilde_in_description_is_escaped_in_format_string(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # a description with a placeholder becomes an Erlang format string
+    definitions_dir = tmp_path / "definitions" / "general"
+    definitions_dir.mkdir(parents=True)
+    (definitions_dir / "took_too_long.yaml").write_text(
+        "id: tookTooLong\n"
+        "args:\n"
+        "  - name: operation\n"
+        "    type: Binary\n"
+        "description: Took ~5 s for {operation}.\n"
+        "http_code: 400\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    gen_erl.main()
+
+    module = tmp_path / "generated" / "erlang" / "types" / "general" / "od_error_took_too_long.erl"
+    assert '"Took ~~5 s for ~ts."' in module.read_text(encoding="utf-8")
+
+
+def test_version_is_unknown_without_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    assert generate_version() == "unknown"
+
+
+def test_file_that_is_not_yaml_stops_the_loader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    definitions_dir = tmp_path / "definitions" / "general"
+    definitions_dir.mkdir(parents=True)
+    (definitions_dir / "not_found.yml").write_text("id: notFound\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(ValueError, match=r"not_found\.yml"):
+        load_error_definitions()
+
+
+def test_argument_error_names_the_definition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    definitions_dir = tmp_path / "definitions" / "general"
+    definitions_dir.mkdir(parents=True)
+    (definitions_dir / "took_too_long.yaml").write_text(
+        "id: tookTooLong\n"
+        "args:\n"
+        "  - name: operation\n"
+        "    type: NoSuchType\n"
+        "description: Took too long for {operation}.\n"
+        "http_code: 400\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(ValueError, match=r"NoSuchType.*took_too_long\.yaml"):
+        load_error_definitions()

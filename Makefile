@@ -2,7 +2,7 @@ PKG  := generators
 REPO := onedata-errors
 
 # ctool regenerates errors with this image's system python3 (see `builder-check`)
-BUILDER_IMAGE := onedata/builder:25-1
+BUILDER_IMAGE := onedata/builder:2202-2
 # `erlang` must run without uv — ctool calls it with the builder's python3 (PYTHON=python3)
 PYTHON ?= python3
 

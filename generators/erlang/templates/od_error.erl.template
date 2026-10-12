@@ -29,7 +29,7 @@
 ]).
 
 
--type http_code() :: 400 | 401 | 403 | 404 | 409 | 500 | 501 | 503.
+{http_code_type}
 
 {errno_type}
 
