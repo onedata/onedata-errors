@@ -9,10 +9,10 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 import subprocess
 from typing import TypedDict
 
-from ..constants import INDENT, OD_ERROR_FILE_PATH
+from ..constants import HTTP_CODE_TO_MACRO, INDENT, OD_ERROR_FILE_PATH
 from ..error_definitions import OdError, OdErrorGroup
 from .errno_codes import build_errno_type
-from .utils import write_to_file
+from .utils import build_union_type, write_to_file
 
 
 class GroupTree(TypedDict):
@@ -28,6 +28,7 @@ def generate_od_error_behaviour(template: str, error_groups: list[OdErrorGroup])
 
     content = template.format(
         version=generate_version(),
+        http_code_type=build_http_code_type(),
         errno_type=build_errno_type(),
         error_group_type_specs="\n\n".join(error_group_type_specs),
         error_group_type_exports=f",\n{INDENT}".join(error_group_type_exports),
@@ -96,6 +97,11 @@ def _generate_type_specs_from_tree(
     return specs, exports
 
 
+def build_http_code_type() -> str:
+    """Build the `http_code()` type spec — every code an error definition can name."""
+    return build_union_type("http_code", [str(code) for code in sorted(HTTP_CODE_TO_MACRO)])
+
+
 def generate_version() -> str:
     """Generate version string based on git commit hash."""
     try:
@@ -104,5 +110,5 @@ def generate_version() -> str:
             ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         )
         return result.stdout.strip()[:8]
-    except (subprocess.CalledProcessError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError):
         return "unknown"

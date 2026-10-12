@@ -122,8 +122,11 @@ def _generate_description_tokens(
     fmt_info: FormatPlaceholders,
 ) -> list[str]:
     if fmt_info.placeholders:
+        # the description becomes an Erlang format string, where a bare ~ would start
+        # a control sequence
         fmt_str = (
-            description.replace("\n", "\\n")
+            description.replace("~", "~~")
+            .replace("\n", "\\n")
             .format(**fmt_info.control_sequences)
             .replace('"', '\\"')
         )

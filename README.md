@@ -1,257 +1,421 @@
-# Error Definitions
+# onedata-errors
 
-## Table of Contents
-- [Overview](#overview)
-- [Structure](#structure)
-- [Error Definition Guide](#error-definition-guide)
-  - [File Location and Naming](#file-location-and-naming)
-  - [Error Definition Structure](#error-definition-structure)
-  - [Examples](#examples)
-  - [Best Practices](#best-practices)
-- [Type System](#type-system)
-  - [Available Types](#available-types)
-  - [Adding New Types](#adding-new-types)
-- [POSIX Error Codes](#posix-error-codes)
-- [Code Generation](#code-generation)
-  - [Erlang](#erlang)
-- [Development](#development)
+`onedata-errors` holds the definitions of the errors that Onedata services
+report, and the generators that turn them into error-handling code. An error
+is defined once, in a YAML file: its ID, its description, its HTTP status
+code, and, when it has them, its arguments and its POSIX error code. Every
+service then handles the error and reports it in its REST API the same
+way.
 
-## Overview
+A definition reaches a service in three steps:
 
-This repository provides a framework for defining and handling errors across Onedata services:
-- Standardized error definitions in YAML format
-- Code generation for consistent error handling
-- Uniform error responses in REST APIs
+1. You define the error in a YAML file under `definitions/`; see
+   [Defining an error](#defining-an-error).
+2. A generator turns the definitions into code; see
+   [Generating the code](#generating-the-code). Erlang is the only target,
+   in `generators/erlang/`.
+3. You take the change to ctool, the library that the Erlang services share:
+   its build runs the generator, and its repository holds the generated
+   code; see [Taking a change to ctool](#taking-a-change-to-ctool). A service
+   gets the error when it moves to that commit of ctool.
 
-The workflow:
-1. Define errors in YAML files
-2. Generate code using provided generators 
-3. Use generated code in your service
+## Generating the code
 
-## Structure
+You need:
 
-Error definitions are stored in `definitions/` directory, organized by categories.
+- **[uv](https://docs.astral.sh/uv/)** — creates `.venv` with the
+  dependencies.
+- **`git`** — the generator stamps the repository's commit into
+  `od_error.erl`, and writes `unknown` without it.
+- **Docker** — runs the builder image of `make builder-check`; nothing else
+  needs it.
 
-## Error Definition Guide
+```bash
+make sync                             # create .venv (uv sync)
+make erlang PYTHON=.venv/bin/python   # generate with the Python of .venv
+```
 
-### File Location and Naming
+`make erlang` without `PYTHON` runs the `python3` on your `PATH`, which then
+needs PyYAML, the generator's only dependency. ctool's build runs it that
+way.
 
-New error definitions should be added to appropriate category under `definitions/` 
-directory following these conventions:
-- Use snake_case for filenames
-- Name should reflect the error condition
-- Extension must be `.yaml`
+The generator reads `definitions/` and writes to `generated/erlang/`, both
+relative to the repository root. Git ignores the output here: it's committed
+in ctool. You don't have to run the generator to add a definition, because
+`make check` runs it too; run it to see what a definition turns into.
 
-Example: `definitions/auth/invalid_credentials.yaml`
+| Output | Holds |
+|---|---|
+| `errno.hrl` | a macro per POSIX error code (`?EXXX`) |
+| `error_attrs.hrl` | the ID of every error and the name of its module, as macros, and a map from ID to module |
+| `errors.hrl` | the error macros (`?ERR_*`) and the record definitions |
+| `errors.erl` | the interface that a service calls: `to_json/1`, `from_json/1`, `to_http_code/1`, `to_errno/1`, `is_known_error/1`, and `is_posix_code/1` |
+| `od_error.erl` | the behaviour specification, the common types, and utility functions |
+| `types/` | a module per error, in a directory per category; each implements the `od_error` behaviour for its error, and a [deprecated](#erlang-specific-keys) error has none |
 
-### Error Definition Structure
+## Development
 
-Each error definition may include the following fields:
+ruff lints and formats the generator, mypy type-checks it, and pytest tests
+it, all through uv:
+
+```bash
+make format          # autofix + format (run before committing)
+make check           # lint, type-check, and test
+make builder-check   # generator output on the builder's Python 3.8 (requires docker)
+```
+
+`make help` lists all targets. The tests in `tests/` check the consistency of
+the error definitions (unique IDs and names, known HTTP codes, resolvable
+description placeholders) and run the generator end to end.
+
+### The generator's code and Python 3.8
+
+ctool's build runs the generator with the system `python3` of the builder
+image, without uv, and that's Python 3.8. For the generator's code this
+means:
+
+- **`make erlang` doesn't use uv.** It runs plain `$(PYTHON)`, which is
+  `python3` by default.
+- **The code stays runnable on Python 3.8.** Modern typing syntax works in
+  annotations, thanks to `from __future__ import annotations`, which ruff
+  enforces. Where Python evaluates such syntax, as in a type alias or a base
+  class, it fails on 3.8, and so do newer standard library APIs. `make check`
+  catches neither, because it runs on the Python of `.venv`.
+- **A new runtime dependency goes into the builder image first.** The
+  `dockers-devel` repo builds the image.
+
+So a change to the generator's code needs `make builder-check` as well as
+`make check`. `make builder-check` runs the generator in the builder image that
+the Makefile names (`BUILDER_IMAGE`) and compares the output with the output of
+the Python of `.venv`. A change to a definition alone needs `make check`.
+
+## Defining an error
+
+An error is one YAML file. To add one:
+
+1. Create the file. The subsections below say where it goes and what it
+   holds.
+2. Run `make check`: its tests load every definition and run the generator
+   on them.
+3. Commit, and [take the change to ctool](#taking-a-change-to-ctool).
+
+### Where the file goes
+
+Definitions live in `definitions/`, in a directory per category, such as
+`auth/token/` or `op_worker/storage/`. Put a new definition in the category
+it belongs to, and name the file for what the error is about, in
+`snake_case`, with the extension `.yaml`, for example
+`definitions/auth/bad_basic_credentials.yaml`. The generator stops on a
+file in `definitions/` that isn't a `.yaml` file.
+
+The file name becomes the name of the error's macro (`?ERR_<NAME>`) and of
+its module (`od_error_<name>`), so it has to be unique across the categories.
+The `id` is separate: most definitions use the file name in `camelCase`, and
+nothing requires it.
+
+You may add a category, and move a definition to another one. Don't change
+the `id` of an existing error: an error is decoded by its `id`, and errors
+travel between services, so a changed `id` breaks their compatibility.
+
+### Fields
+
+The model definition below shows the fields that every generator reads. The
+keys that only the Erlang generator reads are
+[further down](#erlang-specific-keys).
 
 ```yaml
-# (required) Unique identifier of the error (camelCase)
+# (required) Unique ID of the error (camelCase)
 id: invalidCredentials
 
 # (optional) List of arguments used in description and returned in error details
 args:
-  # May be referenced in description
+  # (required) Argument name; may be referenced in description
   - name: token
-    # Argument type (see Type System for available types)
+    # (required) Argument type (see "Argument types" for the available types)
     type: TokenType
     # (optional, defaults to false) Specifies if argument can be null/missing
-    nullable: false
-    # (optional) Text to show in description when value is null/missing
+    nullable: true
+    # (optional, requires nullable: true) Text to show in description when value
+    # is null/missing
     print_if_null: no details available
 
-# (required) Human-readable error description with {argName} placeholders
+# (required) Human-readable error description with {argumentName} placeholders
 description: >-
   Invalid credentials provided. Token: {token}
 
-# (required) HTTP status code for REST API responses
+# (required) HTTP status code for REST API responses, one of the keys of
+# `HTTP_CODE_TO_MACRO` in `generators/erlang/constants.py`. A code that isn't
+# there needs a new entry, and its macro in `ctool/include/http/codes.hrl`.
 http_code: 401
 
-# (optional, defaults to EINVAL) POSIX error number 
-# (full list: `ERRNOS` in `generators/erlang/constants.py`, see POSIX Error Codes)
+# (optional) POSIX error code, one of `ERRNOS` (see "POSIX error codes").
+# Without it the error has no POSIX error code: when such an error reaches
+# Oneclient, op-worker sends EINVAL and logs an error.
 errno: EACCES
 ```
 
 ### Examples
 
-#### Simple Error
+An error without arguments, `definitions/general/service_unavailable.yaml`:
 
 ```yaml
 id: serviceUnavailable
+description: >-
+  The service required for this operation is currently unavailable (offline, unreachable, or disrupted).
 http_code: 503
-description: The service is temporarily unavailable. Please try again later.
+errno: EAGAIN
 ```
 
-#### Complex Error
+An error with an argument that can be null,
+`definitions/auth/unauthorized.yaml`:
 
 ```yaml
-id: tokenCaveatUnverified
+id: unauthorized
 args:
-  - name: caveat
-    type: UnverifiedCaveat
-  - name: requiredPermission
-    type: Binary
-description: |-
-  Token verification failed.
-  Unverified caveat: {caveat}
-  Required permissions: {requiredPermission}
-http_code: 403
+  - name: authError
+    type: OnedataError
+    nullable: true
+    print_if_null: no details available.
+description: >-
+  You must authenticate yourself to perform this operation: {authError}
+http_code: 401
+errno: EACCES
 ```
 
-### Best Practices
+From the second definition the generator makes two macros in `errors.hrl`,
+one to match the error and one to create it with its context:
 
-#### Description Formatting
+```erlang
+-define(ERR_UNAUTHORIZED(AuthError), ?ERR(?ERR_UNAUTHORIZED_TYPE, {AuthError})).
+-define(ERR_UNAUTHORIZED(ErrorCtx, AuthError), ?ERR(?ERR_UNAUTHORIZED_TYPE, {AuthError}, ErrorCtx)).
+```
 
-- **Preferred** Use `>-` for folding text block into a single line (newlines are converted to spaces).
-- Use `|-` for multiline descriptions to preserve formatting (newlines are kept).
-- Use `{argumentName}` for argument placeholders in descriptions. The actual values for these arguments will be inserted according to the `print_encoding_strategy`, which can be found in the respective argument type classes.
-- Use `"` as quotes instead of `'`.
-- Consider message readability.
+It also makes the module `types/auth/od_error_unauthorized.erl`, whose
+`to_json/1` builds the error's JSON form:
 
-## Type System
-
-Each type must be implemented for all supported generators to work properly. 
-For example, Erlang generator type implementations can be found in 
-`./generators/erlang/error_args/types/`.
-
-### Available Types
-
-- `AaiService` - AAI (Authentication and Authorization Infrastructure) service type  
-- `AaiSubject` - AAI (Authentication and Authorization Infrastructure) subject type
-- `AtmDataType` - Automation data type
-<!--- TODO VFS-12587 Replace with List<AtmDataType> -->
-- `AtmDataTypes` - List of Automation data types
-- `AtmStoreTypes` - List of Automation store types
-- `AtmTaskArgumentValueBuilderType` - Automation task argument value builder type
-<!--- TODO VFS-12587 Replace with List<AtmTaskArgumentValueBuilderType> -->
-- `AtmTaskArgumentValueBuilderTypes` - List of Automation task argument value builder types
-- `AtmWorkflowSchemaIds` - List of Automation workflow schema IDs
-<!--- TODO VFS-12588 Replace with Enum type with concrete set of values -->
-- `Atom` - Erlang atom
-- `Binaries` - List of binary strings
-- `Binary` - Binary string (default)
-- `DnsServers` - List of DNS servers
-- `GriEntityType` - GRI entity type
-- `Integer` - Integer number
-- `InviteTokenType` - Invite token type
-- `Json` - JSON value
-- `OnedataError` - Onedata error
-<!--- TODO VFS-12589 Remove this type -->
-- `Path` - File system path
-- `ProviderSupportStage` - Provider support stage
-- `StorageSupportStage` - Storage support stage
-- `TokenType` - Token type
-- `TscLayout` - Time series collection layout
-- `TscMetricConfig` - Time series collection metric configuration
-- `UnverifiedCaveat` - Unverified caveat
-
-### Adding New Types
-
-Each type must be implemented separately for every supported generator. 
-Below is an example of implementing a new type for the Erlang generator.
-
-To handle a new argument type in Erlang generator:
-
-1. Create file in `generators/erlang/error_args/types/`
-2. Define class inheriting from `ErrorArgType`:
-
-```python
-from __future__ import annotations
-
-from typing import ClassVar
-
-from ..base import ErrorArgType
-from ..translation.expressions import SimpleExpression
-from ..translation.strategies import CustomStrategy, JsonEncodingStrategy
-
-
-class MyType(ErrorArgType):
-    """My custom type."""
-
-    fmt_control_sequence: ClassVar[str] = "~ts"
-    json_encoding_strategy: ClassVar[JsonEncodingStrategy] = CustomStrategy(
-        SimpleExpression("my_module:to_json({erl_var})")
+```erlang
+#{
+    <<"id">> => ?ERR_UNAUTHORIZED_ID,
+    <<"ctx">> => od_error:ctx_to_json(ErrorCtx),
+    <<"details">> => #{
+        <<"authError">> => AuthErrorJson
+    },
+    <<"description">> => od_error:format_description(
+        "You must authenticate yourself to perform this operation: ~ts",
+        [AuthErrorPrint]
     )
+}.
 ```
 
-Types are discovered automatically — no registration is needed.
+### Writing the description
 
-Required class variables:
-- `fmt_control_sequence`: Erlang format string
-- Optional strategies:
-  - `json_encoding_strategy`
-  - `json_decoding_strategy`
-  - `print_encoding_strategy`
+- Prefer `>-`, which folds the text block into a single line: newlines become
+  spaces.
+- Use `|-` for a description of several lines: it keeps the newlines.
+- Refer to an argument as `{argumentName}`. Its value is inserted the way
+  that the `print_encoding_strategy` of the argument's type says; the type's
+  class is in `generators/erlang/error_args/types/`.
+- Put a quoted value in double quotes, not in single ones:
+  `Unknown caveat: "{caveat}".`
 
-## POSIX Error Codes
+### Erlang-specific keys
 
-`ERRNOS` in `generators/erlang/constants.py` is the single list of POSIX error codes
-known to Onedata. Everything else on the Erlang side is generated from it:
+A few definitions go beyond the fields above: they carry keys that only the
+Erlang generator reads, or Erlang code in place of the number of `http_code`.
+What each does to the error's module:
 
-- `errno.hrl` — a `?EXXX` macro per code (plus aliases from `ERRNO_ALIASES`, e.g. `?ENOATTR`);
-- `od_error:errno()` — the type of these codes (and `?OK`);
-- `errors:is_posix_code/1` — `true` for exactly these codes;
-- validation of the `errno` field in error definitions.
+| Key | Holds | Example in `definitions/` |
+|---|---|---|
+| `x-erl-to_json` | the source of `to_json/1`, in place of the generated function; the `description` may then be `null` | `data_validation/bad_data.yaml` |
+| `x-erl-from_json` | the source of `from_json/1`, in place of the generated function | `data_validation/bad_data.yaml` |
+| `x-erl-to_errno` | the source of `to_errno/1` with its spec, in place of `errno` | `posix/posix.yaml` |
+| `http_code` | in place of a number: the source of `to_http_code/1` with its spec | `onepanel/on_nodes.yaml` |
+| `x-erl-headers` | `include`, the header files that the module includes, and `macros`, the macros that the description refers to | `data_validation/value/bad_value_username.yaml` |
+| `deprecated` | `true` for one of the four errors that the generator skips | `general/not_found.yaml` |
 
-Adding a new code means adding it to `ERRNOS` and regenerating `ctool`. A code that has
-to reach Oneclient must also be added to the `Status.Code` enum in `clproto`, which is
-maintained separately.
+`definitions/data_validation/value/bad_value_username.yaml`, with comments
+added:
 
-## Code Generation
-
-### Erlang
-
-```bash
-make erlang
+```yaml
+id: badValueUsername
+x-erl-headers:
+  # the header files that the error's module includes
+  include:
+    - validation.hrl
+  macros:
+    # the name by which the description refers to the macro
+    - alias: requirements
+      # the macro itself
+      ref: ?USERNAME_REQUIREMENTS_DESCRIPTION
+      # (optional) fmt_control_sequence: how the value is printed, ~ts by default
+description: >-
+  Bad value: {requirements}
+http_code: 400
+errno: EINVAL
 ```
 
-The generator reads `definitions/` and writes to `generated/erlang/`, both relative to the
-repository root. Its only dependency is PyYAML.
+`deprecated` marks the four errors that still have their old form, such as
+`{error, not_found}`: `alreadyExists`, `notFound`, `notSupported`, and
+`timeout`. The generator skips them, so they get no module and no
+`?ERR_<NAME>` macro. Their macros, such as `?ERROR_NOT_FOUND`, are written by
+hand in the templates (`generators/erlang/templates/`), and their modules in
+`ctool/src/errors/deprecated_types/`, so a change to one of these four
+definitions changes nothing. Set on another error, the key would take its
+macro and its module away from the services that use them.
 
-> [!IMPORTANT]
-> The generated code is consumed by `ctool`, which keeps this repository as the
-> `onedata_errors` submodule and regenerates the errors on every fresh build
-> (`scripts/generate_errors.sh` → `make erlang`) with the system `python3` of the builder
-> image — currently **Python 3.8** (`onedata/builder:25-1`), without uv. Hence:
-> - `make erlang` runs plain `$(PYTHON)` (default `python3`), not `uv run`;
-> - the code must stay runnable on Python 3.8 — modern typing syntax is fine thanks to
->   `from __future__ import annotations` (enforced by ruff), newer stdlib APIs are not;
-> - no new runtime dependencies without adding them to the builder image first.
->
-> `make builder-check` runs the generator in the builder image and compares its output
-> with the one produced in the dev environment.
+<!-- FLAG: VFS-12637 changes this: the four errors are generated like the others, and `deprecated` goes -->
 
-Generated components:
-- `errno.hrl`
-  - POSIX error code macros (?EXXX)
-- `errors.hrl`
-  - Error macros (?ERR_*)
-  - Record definitions
-- `errors.erl`
-  - Error interface module
-- `od_error.erl`
-  - Behaviour specification
-  - Common types
-  - Utility functions
-- `types/*.erl`
-  - Type-specific handling
-  - Custom formatting
+## Argument types
 
-## Development
+An argument's `type` says how the generated code encodes its value to JSON,
+decodes it from JSON, and prints it in the description. Each type has to be
+implemented in every generator. The Erlang generator's implementations are
+in `generators/erlang/error_args/types/`, a class per type.
 
-The generator follows the Onedata Python project conventions (uv, ruff, mypy, pytest) —
-see the `handbook/python` section of `onedata-dev-documentation`.
+### Available types
 
-```bash
-make sync            # create .venv (uv sync)
-make format          # autofix + format — run before committing
-make check           # lint + test — the full gate
-make builder-check   # generator output on the builder's Python 3.8 (requires docker)
-```
+| Type | Value |
+|---|---|
+| `AaiService` | AAI (Authentication and Authorization Infrastructure) service type |
+| `AaiSubject` | AAI subject type |
+| `AtmDataType` | automation data type |
+| `AtmDataTypes` | list of automation data types |
+| `AtmStoreTypes` | list of automation store types |
+| `AtmTaskArgumentValueBuilderType` | automation task argument value builder type |
+| `AtmTaskArgumentValueBuilderTypes` | list of automation task argument value builder types |
+| `AtmWorkflowSchemaIds` | list of automation workflow schema IDs |
+| `Atom` | Erlang atom |
+| `Binaries` | list of binary strings |
+| `Binary` | binary string |
+| `DnsServers` | list of DNS servers |
+| `GriEntityType` | GRI entity type |
+| `Integer` | integer number |
+| `InviteTokenType` | invite token type |
+| `Json` | JSON value |
+| `MetricConfig` | time series collection metric configuration |
+| `OnedataError` | Onedata error |
+| `Path` | file system path |
+| `ProviderSupportStage` | provider support stage |
+| `StorageSupportStage` | storage support stage |
+| `TokenType` | token type |
+| `TscLayout` | time series collection layout |
+| `UnverifiedCaveat` | unverified caveat |
 
-`make help` lists all targets. The tests (`tests/`) check the consistency of error
-definitions (unique ids and names, known HTTP codes, resolvable description placeholders)
-and run the generator end to end.
+<!-- FLAG: VFS-12587 changes this: `AtmDataTypes` and `AtmTaskArgumentValueBuilderTypes` are replaced with a list of `AtmDataType` and of `AtmTaskArgumentValueBuilderType` -->
+<!-- FLAG: VFS-12588 changes this: `Atom` is replaced with an enum type with a concrete set of values -->
+<!-- FLAG: VFS-12589 changes this: `Path` is removed -->
+
+### Adding a type
+
+For the Erlang generator:
+
+1. Create a file in `generators/erlang/error_args/types/`.
+2. Define in it a class that inherits from `ErrorArgType`:
+
+   ```python
+   from __future__ import annotations
+
+   from typing import ClassVar
+
+   from ..base import ErrorArgType
+   from ..translation.expressions import SimpleExpression
+   from ..translation.strategies import CustomStrategy, JsonEncodingStrategy
+
+
+   class MyType(ErrorArgType):
+       """My custom type."""
+
+       fmt_control_sequence: ClassVar[str] = "~ts"
+       json_encoding_strategy: ClassVar[JsonEncodingStrategy] = CustomStrategy(
+           SimpleExpression("my_module:to_json({erl_var})")
+       )
+   ```
+
+3. Add the type to the table of [available types](#available-types).
+4. Run `make check` and `make builder-check`: a type is part of the
+   generator's code; see
+   [The generator's code and Python 3.8](#the-generators-code-and-python-38).
+5. Commit, and [take the change to ctool](#taking-a-change-to-ctool).
+
+The generator finds the types by itself, so a new type needs no registration.
+The name of the class is the type's name in definitions.
+
+A class sets what differs from the defaults of `ErrorArgType`:
+
+| Attribute | Decides | Default |
+|---|---|---|
+| `fmt_control_sequence` | the Erlang format control sequence that prints the value in the description | `~w` |
+| `json_encoding_strategy` | how the value is encoded to JSON | `DirectStrategy()` |
+| `json_decoding_strategy` | how the value is decoded from JSON | `DirectStrategy()` |
+| `print_encoding_strategy` | how the value is turned into what the description prints | `DirectStrategy()` |
+
+The strategies are in `generators/erlang/error_args/translation/strategies.py`:
+
+- **`DirectStrategy()`** — uses the value unchanged.
+- **`CustomStrategy(expression)`** — passes the value through an Erlang
+  expression, such as the call of a function.
+- **`FromJsonStrategy()`** — for printing alone: prints the JSON form of the
+  value.
+- **`CSVPrintEncodingStrategy`** — a ready-made `CustomStrategy` for
+  printing that calls `od_error:format_csv/1` on the JSON form.
+
+Of the strategies, the example above sets only `json_encoding_strategy`.
+`generators/erlang/error_args/types/token_type.py` is a type that sets all
+three strategies.
+
+## POSIX error codes
+
+`ERRNOS` in `generators/erlang/constants.py` holds the POSIX error codes
+known to Onedata. It's the single source of what the generated Erlang code
+knows about them:
+
+- **`errno.hrl`** — a `?EXXX` macro per code, plus the aliases of
+  `ERRNO_ALIASES`, such as `?ENOATTR`.
+- **`od_error:errno()`** — the type of these codes (and `?OK`).
+- **`errors:is_posix_code/1`** — `true` for exactly these codes.
+
+The generator validates the `errno` field of an error definition against the
+same list.
+
+The other lists of the codes are kept by hand. To add a code, touch each list
+that it has to be in:
+
+- [ ] `ERRNOS`, and then ctool; see
+      [Taking a change to ctool](#taking-a-change-to-ctool).
+- [ ] The `Status.Code` enum in `clproto/proto/common_messages.proto`, for a
+      code that has to reach Oneclient.
+- [ ] `helpers/src/messages/status.cc#GetTranslation`, for the same code: it
+      maps a value of the enum to a `std::errc` on the client's side, and a
+      value that it lacks arrives as `std::errc::protocol_error`.
+- [ ] `op-worker/c_src/helpers/helpers_nif.cc#error_to_atom`, for a code that
+      a storage helper raises.
+
+## Taking a change to ctool
+
+ctool keeps this repository as its `onedata_errors` submodule and tracks the
+generated files in git. Its build runs `ctool/scripts/generate_errors.sh`,
+which calls `make erlang` when the submodule's commit differs from the one
+that the files were last generated from. So a change to this repository
+reaches ctool as one commit, the bump of the submodule with the regenerated
+files:
+
+1. Commit the change here and push it: ctool's submodule fetches from this
+   repository's remote. `generate_errors.sh` compares commits, so it doesn't
+   regenerate from an uncommitted change in the submodule.
+2. In ctool, move the `onedata_errors` submodule to that commit and stage it:
+
+   ```bash
+   git add onedata_errors
+   ```
+
+   The build first checks the submodule out at the commit that ctool records,
+   which undoes a bump that isn't staged.
+3. Build ctool with `make`. The build regenerates the errors and copies them
+   over the tracked files.
+4. For a new error, add its test case to `testcases/0` of
+   `ctool/test/errors_tests.erl`: the suite fails on an error that it
+   doesn't test.
+5. Commit the bump together with the regenerated files.
+
+A service gets the change when it moves its ctool ref, in `rebar.config` and
+`rebar.lock`.

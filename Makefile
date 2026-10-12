@@ -2,7 +2,7 @@ PKG  := generators
 REPO := onedata-errors
 
 # ctool regenerates errors with this image's system python3 (see `builder-check`)
-BUILDER_IMAGE := onedata/builder:25-1
+BUILDER_IMAGE := onedata/builder:2202-2
 # `erlang` must run without uv — ctool calls it with the builder's python3 (PYTHON=python3)
 PYTHON ?= python3
 
@@ -33,10 +33,10 @@ sync: ## install deps into .venv
 	$(call print_target)
 	uv sync
 
-format: ## ruff format + autofix
+format: ## ruff autofix + format
 	$(call print_target)
-	uv run ruff format .
 	uv run ruff check --fix .
+	uv run ruff format .
 
 format-check: ## ruff format --check (CI gate)
 	$(call print_target)

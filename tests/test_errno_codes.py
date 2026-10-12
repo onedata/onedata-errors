@@ -10,10 +10,10 @@ import re
 
 from generators.erlang.constants import ERRNO_ALIASES, ERRNOS
 from generators.erlang.generators.errno_codes import (
-    MAX_LINE_LENGTH,
     build_errno_type,
     build_is_posix_code_clauses,
 )
+from generators.erlang.generators.utils import MAX_LINE_LENGTH
 
 MACRO_RE = re.compile(r"\?(\w+)")
 

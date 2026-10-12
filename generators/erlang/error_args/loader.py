@@ -9,6 +9,7 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 import importlib
 import pkgutil
 from pathlib import Path
+from types import ModuleType
 
 from . import types
 from .base import ErrorArgType
@@ -33,15 +34,8 @@ class TypeLoader:
                 f"generators.erlang.error_args.types.{module_info.name}"
             )
 
-            # Find all classes in module that inherit from ErrorArgType
-            for attr_name in dir(module):
-                attr = getattr(module, attr_name)
-                if (
-                    isinstance(attr, type)
-                    and issubclass(attr, ErrorArgType)
-                    and attr is not ErrorArgType
-                ):
-                    TypeRegistry.register(attr)
+            for error_type in find_types_defined_in(module):
+                TypeRegistry.register(error_type)
 
         cls._types_loaded = True
 
@@ -55,9 +49,28 @@ def create_error_arg(arg_yaml: dict) -> ErrorArgType:
     """Create error argument from YAML definition."""
     TypeLoader.load_types()
 
+    nullable = arg_yaml.get("nullable", False)
+    print_if_null = arg_yaml.get("print_if_null")
+    # the text is generated for a nullable argument only: without this it would be dropped
+    if print_if_null is not None and not nullable:
+        raise ValueError(
+            f"Argument '{arg_yaml['name']}' sets print_if_null, which requires nullable: true"
+        )
+
     return TypeRegistry.create(
         type_name=arg_yaml["type"],
         name=arg_yaml["name"],
-        nullable=arg_yaml.get("nullable", False),
-        print_if_null=arg_yaml.get("print_if_null"),
+        nullable=nullable,
+        print_if_null=print_if_null,
     )
+
+
+def find_types_defined_in(module: ModuleType) -> list[type[ErrorArgType]]:
+    """Find the error argument types that a module defines (not the ones it only imports)."""
+    return [
+        attr
+        for attr in vars(module).values()
+        if isinstance(attr, type)
+        and issubclass(attr, ErrorArgType)
+        and attr.__module__ == module.__name__
+    ]

@@ -11,6 +11,7 @@ from typing import Final
 
 # Directory paths
 ERROR_DEFINITIONS_ROOT_DIR: Final[str] = "definitions"
+ERROR_DEFINITION_FILE_EXTENSION: Final[str] = ".yaml"
 TEMPLATES_DIR: Final[str] = os.path.join(os.path.dirname(__file__), "templates")
 
 # Output file paths

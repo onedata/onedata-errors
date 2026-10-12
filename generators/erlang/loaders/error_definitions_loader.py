@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from ..constants import ERRNOS, ERROR_DEFINITIONS_ROOT_DIR
+from ..constants import ERRNOS, ERROR_DEFINITION_FILE_EXTENSION, ERROR_DEFINITIONS_ROOT_DIR
 from ..error_args.loader import create_error_arg
 from ..error_definitions import MacroRef, OdError, OdErrorCtx, OdErrorGroup
 
@@ -40,9 +40,20 @@ def _create_error_group(parent_dir_path: str, file_names: list[str]) -> OdErrorG
 
 
 def _load_error_definition(yaml_definition_path: str) -> OdError | None:
+    # a definition under another extension would otherwise be read, or skipped, unnoticed
+    if not yaml_definition_path.endswith(ERROR_DEFINITION_FILE_EXTENSION):
+        raise ValueError(
+            f"Unexpected file {yaml_definition_path}. "
+            f"Error definitions must be {ERROR_DEFINITION_FILE_EXTENSION} files"
+        )
+
     yaml_data = _read_yaml_file(yaml_definition_path)
     error_name = _extract_error_name(yaml_definition_path)
-    args = [create_error_arg(arg) for arg in yaml_data.get("args", [])]
+    try:
+        args = [create_error_arg(arg) for arg in yaml_data.get("args", [])]
+    except ValueError as e:
+        # the argument alone doesn't say which definition it is in
+        raise ValueError(f"{e} in {yaml_definition_path}") from e
 
     # TODO VFS-12637 - remove this case after removing deprecated errors
     if yaml_data.get("deprecated", False):
