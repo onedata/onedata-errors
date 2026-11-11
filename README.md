@@ -49,7 +49,7 @@ in ctool. You don't have to run the generator to add a definition, because
 | `errno.hrl` | a macro per POSIX error code (`?EXXX`) |
 | `error_attrs.hrl` | the ID of every error and the name of its module, as macros, and a map from ID to module |
 | `errors.hrl` | the error macros (`?ERR_*`) and the record definitions |
-| `errors.erl` | the interface that a service calls: `to_json/1`, `from_json/1`, `to_http_code/1`, `to_errno/1`, `is_known_error/1`, and `is_posix_code/1` |
+| `errors.erl` | the interface that a service calls: `to_json/1`, `from_json/1`, `to_http_code/1`, `to_errno/1`, `is_known_error/1`, `is_posix_code/1`, and `posix_codes/0` |
 | `od_error.erl` | the behaviour specification, the common types, and utility functions |
 | `types/` | a module per error, in a directory per category; each implements the `od_error` behaviour for its error, and a [deprecated](#erlang-specific-keys) error has none |
 
@@ -366,29 +366,59 @@ three strategies.
 ## POSIX error codes
 
 `ERRNOS` in `generators/erlang/constants.py` holds the POSIX error codes
-known to Onedata. It's the single source of what the generated Erlang code
-knows about them:
+known to Onedata: a name for every error number of Linux, and two second names,
+`EWOULDBLOCK` for `EAGAIN` and `ENOTSUP` for `EOPNOTSUPP`. It's the single
+source of what the generated Erlang code knows about them:
 
 - **`errno.hrl`** — a `?EXXX` macro per code, plus the aliases of
-  `ERRNO_ALIASES`, such as `?ENOATTR`.
+  `ERRNO_ALIASES`: other names of these codes, such as `?ENOATTR` for
+  `?ENODATA`; no other generated list holds the aliases.
 - **`od_error:errno()`** — the type of these codes (and `?OK`).
 - **`errors:is_posix_code/1`** — `true` for exactly these codes.
+- **`errors:posix_codes/0`** — the list of these codes, without `?OK`.
 
 The generator validates the `errno` field of an error definition against the
 same list.
 
-The other lists of the codes are kept by hand. To add a code, touch each list
-that it has to be in:
+A new code has to reach each place below by hand. On its way from a storage
+helper to Oneclient it passes the NIF, `errors:is_posix_code/1`, the enum, and
+helpers' translation, in this order.
+
+> [!WARNING]
+> **A Oneclient that doesn't know a value of `Status.Code` waits until its
+> timeout.** The field is `required`, so such a Oneclient drops the whole
+> message that holds the value.
 
 - [ ] `ERRNOS`, and then ctool; see
       [Taking a change to ctool](#taking-a-change-to-ctool).
-- [ ] The `Status.Code` enum in `clproto/proto/common_messages.proto`, for a
-      code that has to reach Oneclient.
-- [ ] `helpers/src/messages/status.cc#GetTranslation`, for the same code: it
-      maps a value of the enum to a `std::errc` on the client's side, and a
-      value that it lacks arrives as `std::errc::protocol_error`.
-- [ ] `op-worker/c_src/helpers/helpers_nif.cc#error_to_atom`, for a code that
-      a storage helper raises.
+- [ ] The code's HTTP status in `definitions/posix/posix.yaml`. The file
+      gives 400 to a code that it doesn't name, so add a clause when another
+      status there fits the code better.
+- [ ] `op-worker/c_src/helpers/helpers_nif.cc#error_to_atom`, which names the
+      error that a storage helper raises. It holds one name per number, the
+      one that the error definitions use: `eagain` and `enotsup`, not
+      `ewouldblock` and `eopnotsupp`. No test checks that it holds every code:
+      a number that it doesn't find reaches op-worker as an atom made of the
+      error's message text, which isn't a POSIX code, and fslogic answers
+      Oneclient with `EAGAIN`.
+- [ ] The `Status.Code` enum in `clproto/proto/common_messages.proto`. An
+      eunit test of op-worker compares the enum with `errors:posix_codes/0`.
+- [ ] `helpers/src/messages/status.cc#GetTranslation`, which maps a value of
+      the enum to a `std::errc` on the client's side. A unit test of helpers
+      checks that every value of the enum has a translation.
+
+Other lists translate the codes for their users, and none of them needs every
+code:
+
+- **OneS3** — for a code that it lacks,
+  `oneclient/s3/s3Exception.cc#S3Exception::raiseFromSystemError` answers
+  `InternalServerError`.
+- **OnedataRESTFS** — for a code that it lacks,
+  `onedatarestfs/fs/onedatarestfs/errors.py#POSIX_TO_PYFS_ERROR_MAP` gives
+  `FSError`.
+- **The GUI** — its texts are in
+  `onedata-gui-common/app/locales/en/onedata-gui-common/errors/backend-errors.js`,
+  and a code that they lack gets none.
 
 ## Taking a change to ctool
 
