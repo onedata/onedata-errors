@@ -136,7 +136,12 @@ to_http_code(Error = ?ERROR_TIMEOUT) ->
     od_error_timeout:to_http_code(Error);
 
 to_http_code(Error = ?ERR(Type)) ->
-    Type:to_http_code(Error).
+    Type:to_http_code(Error);
+
+to_http_code(_) ->
+    % An error that to_json/1 turns into an ?ERR_INTERNAL_SERVER_ERROR(ErrorRef); it is
+    % logged there, under the reference that the response carries.
+    ?HTTP_500_INTERNAL_SERVER_ERROR.
 
 
 -spec to_errno(error()) -> false | {{true, errno()}}.
@@ -157,4 +162,8 @@ to_errno(Error = ?ERROR_TIMEOUT) ->
     od_error_timeout:to_errno(Error);
 
 to_errno(Error = ?ERR(Type)) ->
-    Type:to_errno(Error).
+    Type:to_errno(Error);
+
+to_errno(_) ->
+    % The errno of the ?ERR_INTERNAL_SERVER_ERROR that to_json/1 turns the error into
+    {{true, ?EAGAIN}}.
