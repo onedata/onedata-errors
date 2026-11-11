@@ -8,22 +8,22 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 
 from .constants import HORIZONTAL_COMMENT_LINE, INDENT
 from .definitions import OdError, OdErrorGroup
-from .render import read_template
+from .render import fill_template
 
 
 def error_attrs_hrl(error_groups: list[OdErrorGroup]) -> str:
     """Return error_attrs.hrl: the id and type macros of every error, and the id to type map."""
     macros = _generate_error_attrs_id_and_type_macros(error_groups)
     id_to_type_mapping = _build_error_attrs_id_to_type_mapping(error_groups)
-    return read_template("error_attrs.hrl.template").format(
-        macros=macros, id_to_type_mapping=id_to_type_mapping
+    return fill_template(
+        "error_attrs.hrl.template", macros=macros, id_to_type_mapping=id_to_type_mapping
     )
 
 
 def errors_hrl(error_groups: list[OdErrorGroup]) -> str:
     """Return errors.hrl: the match and the new macro of every error."""
     lines = _generate_errors_hrl_group_lines(error_groups)
-    return read_template("errors.hrl.template").format(macros="\n".join(lines))
+    return fill_template("errors.hrl.template", macros="\n".join(lines))
 
 
 def _generate_error_attrs_id_and_type_macros(

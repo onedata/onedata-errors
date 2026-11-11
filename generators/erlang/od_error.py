@@ -11,7 +11,7 @@ from typing import TypedDict
 from .constants import HTTP_CODE_TO_MACRO, INDENT
 from .definitions import OdError, OdErrorGroup
 from .errno import errno_type
-from .render import read_template, union_type
+from .render import fill_template, union_type
 
 
 class GroupTree(TypedDict):
@@ -25,7 +25,8 @@ def od_error_erl(error_groups: list[OdErrorGroup], version: str) -> str:
         error_groups
     )
 
-    return read_template("od_error.erl.template").format(
+    return fill_template(
+        "od_error.erl.template",
         version=version,
         http_code_type=http_code_type(),
         errno_type=errno_type(),

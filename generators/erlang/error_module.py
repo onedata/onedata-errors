@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from .constants import HTTP_CODE_TO_MACRO, INDENT
 from .definitions import OdError, OdErrorGroup
-from .render import read_template
+from .render import fill_template
 
 
 class FormatPlaceholders(NamedTuple):
@@ -24,18 +24,18 @@ class FormatPlaceholders(NamedTuple):
 
 def error_modules(error_groups: list[OdErrorGroup]) -> dict[str, str]:
     """Return the module of every error, by its path under the generated directory."""
-    template = read_template("error.erl.template")
     return {
-        f"types/{group.name}/{od_error.type}.erl": _error_module(od_error, template)
+        f"types/{group.name}/{od_error.type}.erl": _error_module(od_error)
         for group in error_groups
         for od_error in group.errors
     }
 
 
-def _error_module(od_error: OdError, template: str) -> str:
+def _error_module(od_error: OdError) -> str:
     includes = "\n".join(f'-include("{hrl}").' for hrl in od_error.ctx.includes)
 
-    return template.format(
+    return fill_template(
+        "error.erl.template",
         includes=includes,
         error_type=od_error.type,
         to_json=_generate_to_json_callback(od_error),

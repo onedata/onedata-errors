@@ -7,15 +7,15 @@ __copyright__ = "Copyright (C) 2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 from .constants import ERRNO_ALIASES, ERRNOS, INDENT
-from .render import read_template, union_type
+from .render import fill_template, union_type
 
 
 def errno_hrl() -> str:
     """Return errno.hrl, with a macro for every errno code (and alias)."""
     errno_macros = "\n".join(f"-define({code}, {code.lower()})." for code in ERRNOS)
     alias_macros = "\n".join(f"-define({alias}, ?{code})." for alias, code in ERRNO_ALIASES.items())
-    return read_template("errno.hrl.template").format(
-        errno_macros=errno_macros, errno_alias_macros=alias_macros
+    return fill_template(
+        "errno.hrl.template", errno_macros=errno_macros, errno_alias_macros=alias_macros
     )
 
 
