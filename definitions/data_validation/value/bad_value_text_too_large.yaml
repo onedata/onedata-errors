@@ -1,4 +1,5 @@
 id: badValueTextTooLarge
+class: INVALID_ARGUMENT
 args:
   - name: key
     type: Binary
@@ -6,5 +7,3 @@ args:
     type: Integer
 description: >-
   Bad value: the text provided in "{key}" cannot be larger than {limit} characters.
-http_code: 400
-errno: EINVAL

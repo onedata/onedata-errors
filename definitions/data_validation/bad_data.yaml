@@ -1,4 +1,5 @@
 id: badData
+class: INVALID_ARGUMENT
 args:
   - name: key
     type: Binary
@@ -48,5 +49,3 @@ x-erl-from_json: |
       HumanReadableHint = utils:null_to_undefined(maps:get(<<"hint">>, DetailsJson, null)),
 
       ?ERR_BAD_DATA(ErrorCtx, Key, HumanReadableHint).
-http_code: 400
-errno: EINVAL

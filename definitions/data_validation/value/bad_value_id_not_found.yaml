@@ -1,9 +1,12 @@
 id: badValueIdNotFound
 frozen: true
+class: NOT_FOUND
 args:
   - name: key
     type: Binary
 description: >-
   Bad value: provided ID ("{key}") does not exist.
 http_code: 400
-errno: EINVAL
+reason: >-
+  Onepanel of every version recognizes a GUI version that Onezone lacks by a
+  400 response to its update of the cluster, and fails on any other code.

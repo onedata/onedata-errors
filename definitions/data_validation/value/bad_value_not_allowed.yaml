@@ -1,4 +1,5 @@
 id: badValueNotAllowed
+class: INVALID_ARGUMENT
 args:
   - name: key
     type: Binary
@@ -6,5 +7,3 @@ args:
     type: Binaries
 description: >-
   Bad value: provided "{key}" must be one of: {allowed}.
-http_code: 400
-errno: EINVAL
