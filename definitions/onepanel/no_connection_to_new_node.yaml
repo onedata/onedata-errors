@@ -1,7 +1,7 @@
 id: noConnectionToNewNode
+class: UNAVAILABLE
 args:
   - name: hostname
     type: Binary
 description: >-
-  Cannot add node "{hostname}", connection failed.
-http_code: 400
+  Could not connect to the node "{hostname}" to add it to the cluster.

@@ -1,7 +1,7 @@
 id: dnsServersUnreachable
+class: UNAVAILABLE
 args:
   - name: servers
     type: DnsServers
 description: >-
-  Error fetching DNS records. Used servers: {servers}.
-http_code: 503
+  Could not query any of the DNS servers {servers}.

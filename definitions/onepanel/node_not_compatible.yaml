@@ -1,4 +1,5 @@
 id: nodeNotCompatible
+class: FAILED_PRECONDITION
 x-erl-headers:
   include: 
     - onedata.hrl
@@ -20,10 +21,9 @@ x-erl-to_json: |
               <<"hostname">> => Hostname, <<"clusterType">> => NodeClusterType
           },
           <<"description">> => od_error:format_description(
-              "Cannot add \"~ts\", it is a ~ts node.",
+              "Cannot add the node \"~ts\" because it is a ~ts node.",
               [Hostname, NodeClusterType]
           )
       }.
 description: >-
-  Cannot add "{hostname}", it is a {clusterType} node.
-http_code: 400
+  Cannot add the node "{hostname}" because it is a {clusterType} node.
