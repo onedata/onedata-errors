@@ -20,6 +20,7 @@
 -export([
     is_known_error/1,
     is_posix_code/1,
+    posix_codes/0,
 
     to_json/1,
     from_json/1,
@@ -56,6 +57,10 @@ is_known_error(_) -> false.
 
 -spec is_posix_code(term()) -> boolean().
 {is_posix_code_clauses}
+
+
+-spec posix_codes() -> [errno()].
+{posix_codes_clause}
 
 
 -spec to_json

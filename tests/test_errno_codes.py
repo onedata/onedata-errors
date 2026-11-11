@@ -12,6 +12,7 @@ from generators.erlang.constants import ERRNO_ALIASES, ERRNOS
 from generators.erlang.generators.errno_codes import (
     build_errno_type,
     build_is_posix_code_clauses,
+    build_posix_codes_clause,
 )
 from generators.erlang.generators.utils import MAX_LINE_LENGTH
 
@@ -43,3 +44,13 @@ def test_is_posix_code_accepts_only_errnos() -> None:
     # ?OK is a success status, not an error code
     assert errno_clauses == [f"is_posix_code(?{code}) -> true;" for code in ERRNOS]
     assert fallback_clause == "is_posix_code(_) -> false."
+
+
+def test_posix_codes_lists_all_errnos() -> None:
+    posix_codes = build_posix_codes_clause()
+
+    # ?OK is a success status, not an error code
+    assert MACRO_RE.findall(posix_codes) == list(ERRNOS)
+    assert posix_codes.startswith("posix_codes() -> [")
+    assert posix_codes.endswith("].")
+    assert all(len(line) <= MAX_LINE_LENGTH for line in posix_codes.splitlines())

@@ -6,7 +6,7 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-from ..constants import ERRNO_ALIASES, ERRNO_HRL_FILE_PATH, ERRNOS
+from ..constants import ERRNO_ALIASES, ERRNO_HRL_FILE_PATH, ERRNOS, INDENT
 from .utils import build_union_type, write_to_file
 
 
@@ -28,3 +28,9 @@ def build_is_posix_code_clauses() -> str:
     clauses = [f"is_posix_code(?{code}) -> true;" for code in ERRNOS]
     clauses.append("is_posix_code(_) -> false.")
     return "\n".join(clauses)
+
+
+def build_posix_codes_clause() -> str:
+    """Build the `posix_codes/0` clause — the list of all errno codes, without ?OK."""
+    codes = ",\n".join(f"{INDENT}?{code}" for code in ERRNOS)
+    return f"posix_codes() -> [\n{codes}\n]."
