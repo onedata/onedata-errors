@@ -2,3 +2,4 @@
 # would decode it as the removed error.
 - atmTaskExecutionEnded
 - atmUnsupportedDataType
+- forbiddenWithHint
