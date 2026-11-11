@@ -11,9 +11,30 @@ from typing import Any, NamedTuple, cast
 
 import yaml
 
+from .arg_types import ArgType, get_arg_type
 from .constants import ERRNOS, ERROR_CLASSES, ERROR_DEFINITION_FILE_EXTENSION, HTTP_CODE_TO_MACRO
-from .error_args.base import ErrorArgType
-from .error_args.loader import create_error_arg
+
+
+class ErrorArg(NamedTuple):
+    """
+    An argument of an error, returned in its details and printed in its description.
+
+    Attributes:
+        name: The key in the details, and the name the description refers to it by
+        type: How the value is encoded, decoded and printed
+        nullable: Whether the value may be `undefined`, null in JSON
+        print_if_null: What the description prints for `undefined` (default: null)
+    """
+
+    name: str
+    type: ArgType
+    nullable: bool = False
+    print_if_null: str | None = None
+
+    @property
+    def erlang_var(self) -> str:
+        """The Erlang variable that holds the value: the name with a capital first letter."""
+        return self.name[0].upper() + self.name[1:]
 
 
 class MacroRef(NamedTuple):
@@ -70,7 +91,7 @@ class OdError(NamedTuple):
     id: str
     description: str
     http_code: str | int
-    args: list[ErrorArgType]
+    args: list[ErrorArg]
     ctx: OdErrorCtx
     to_json_impl: str | None
     from_json_impl: str | None
@@ -90,7 +111,7 @@ class OdError(NamedTuple):
 
     def get_args_as_erlang_variable_names(self) -> list[str]:
         """Returns list of Erlang variable names for error arguments."""
-        return [arg.get_erlang_variable_name() for arg in self.args]
+        return [arg.erlang_var for arg in self.args]
 
     def get_match_macro(self) -> str:
         """Returns the macro name for pattern matching."""
@@ -152,7 +173,7 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
     yaml_data = _read_yaml_file(yaml_definition_path)
     error_name = _extract_error_name(yaml_definition_path)
     try:
-        args = [create_error_arg(arg) for arg in yaml_data.get("args", [])]
+        args = [_load_arg(arg) for arg in yaml_data.get("args", [])]
     except ValueError as e:
         # the argument alone doesn't say which definition it is in
         raise ValueError(f"{e} in {yaml_definition_path}") from e
@@ -188,6 +209,22 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
         error_class=error_class,
         hint=_load_hint(yaml_data, yaml_definition_path),
         frozen=_load_frozen(yaml_data, yaml_definition_path),
+    )
+
+
+def _load_arg(arg_yaml: dict[str, Any]) -> ErrorArg:
+    nullable = arg_yaml.get("nullable", False)
+    print_if_null = arg_yaml.get("print_if_null")
+    # the text is generated for a nullable argument only: without this it would be dropped
+    if print_if_null is not None and not nullable:
+        raise ValueError(
+            f"Argument '{arg_yaml['name']}' sets print_if_null, which requires nullable: true"
+        )
+    return ErrorArg(
+        name=arg_yaml["name"],
+        type=get_arg_type(arg_yaml["type"]),
+        nullable=nullable,
+        print_if_null=print_if_null,
     )
 
 

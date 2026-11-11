@@ -1,0 +1,11 @@
+id: nullableJson
+class: INVALID_ARGUMENT
+args:
+  - name: jsonNotPrinted
+    type: TokenType
+    nullable: true
+  - name: jsonJsonPrinted
+    type: Atom
+    nullable: true
+description: >-
+  Printed: {jsonJsonPrinted}.

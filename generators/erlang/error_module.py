@@ -9,6 +9,7 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 import re
 from typing import NamedTuple
 
+from .args_code import decode_arg, encode_arg
 from .constants import HTTP_CODE_TO_MACRO, INDENT
 from .definitions import OdError, OdErrorGroup
 from .render import fill_template
@@ -100,16 +101,14 @@ def _generate_encoding_and_details(
     details_tokens.append(f'{2 * INDENT}<<"details">> => #{{\n')
 
     for arg in od_error.args:
-        arg_encoding = arg.generate_to_json_encoding(is_printed=arg.name in fmt_info.placeholders)
-
-        if arg_encoding.tokens:
-            encoding_tokens.extend(arg_encoding.tokens)
+        arg_encoding = encode_arg(arg, printed=arg.name in fmt_info.placeholders)
+        encoding_tokens.extend(arg_encoding.lines)
 
         details_tokens.extend([3 * INDENT, f'<<"{arg.name}">> => {arg_encoding.json_var}', ",\n"])
 
         if arg_encoding.print_var:
             fmt_info.fmt_vars[arg.name] = arg_encoding.print_var
-            fmt_info.control_sequences[arg.name] = arg.fmt_control_sequence
+            fmt_info.control_sequences[arg.name] = arg.type.fmt
 
     if encoding_tokens:
         encoding_tokens.append("\n")
@@ -186,7 +185,7 @@ def _generate_args_decoding(od_error: OdError) -> list[str]:
     tokens.append("),\n\n")
 
     for arg in od_error.args:
-        tokens.extend(arg.generate_from_json_decoding(details_var=details_var))
+        tokens.extend(decode_arg(arg, details_var=details_var))
 
     tokens.append("\n")
     return tokens

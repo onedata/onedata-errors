@@ -11,35 +11,23 @@ __copyright__ = "Copyright (C) 2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 from pathlib import Path
-from typing import ClassVar
 
 import pytest
 
 from generators.erlang import gen_erl
-from generators.erlang.error_args.base import ErrorArgType
-from generators.erlang.error_args.loader import TypeLoader
-from generators.erlang.error_args.registry import TypeRegistry
-from generators.erlang.error_args.translation.strategies import (
-    FromJsonStrategy,
-    PrintEncodingStrategy,
-)
+from generators.erlang.arg_types import ARG_TYPES, ArgType
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 EXPECTED_DIR = GOLDEN_DIR / "expected"
 
-
-class FixtureJsonPrinted(ErrorArgType):
-    """A type without JSON code that prints its JSON form, which no real type does."""
-
-    fmt_control_sequence: ClassVar[str] = "~ts"
-    print_encoding_strategy: ClassVar[PrintEncodingStrategy] = FromJsonStrategy()
+# no real type is without JSON code and prints its JSON form
+FIXTURE_JSON_PRINTED = ArgType(fmt="~ts", to_print="{json}")
 
 
 def test_generated_modules_match_expected(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    TypeLoader.load_types()
-    monkeypatch.setitem(TypeRegistry._types, "FixtureJsonPrinted", FixtureJsonPrinted)
+    monkeypatch.setitem(ARG_TYPES, "FixtureJsonPrinted", FIXTURE_JSON_PRINTED)
 
     files = gen_erl.generate(str(GOLDEN_DIR / "definitions"), "test")
 

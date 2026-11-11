@@ -1,0 +1,174 @@
+"""The types of the errors' arguments: the Erlang that encodes, decodes and prints a value."""
+
+from __future__ import annotations
+
+__author__ = "Bartosz Walkowicz"
+__copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
+__license__ = "This software is released under the MIT license cited in LICENSE.txt"
+
+from dataclasses import dataclass
+from typing import Final
+
+
+@dataclass(frozen=True)
+class ArgType:
+    """How the generated code turns an argument's value into JSON, back, and into printed text.
+
+    Each expression is Erlang in which `{value}` stands for the value and `{json}` for its JSON
+    form; Erlang braces are written as they are. An expression that is only `{value}` or `{json}`
+    generates no code.
+
+    Attributes:
+        fmt: The format control sequence that prints the value in the description.
+        to_json: The JSON form of `{value}`.
+        from_json: The value of its JSON form, `{json}`.
+        to_print: What the description prints, of `{value}` or `{json}`.
+    """
+
+    fmt: str = "~w"
+    to_json: str = "{value}"
+    from_json: str = "{json}"
+    to_print: str = "{value}"
+
+
+_CSV: Final[str] = "od_error:format_csv({json})"
+
+ARG_TYPES: Final[dict[str, ArgType]] = {
+    # AAI: Authentication and Authorization Infrastructure
+    "AaiService": ArgType(
+        fmt="~ts",
+        to_json="aai:service_to_json({value})",
+        from_json="aai:service_from_json({json})",
+        to_print="aai:service_to_printable({value})",
+    ),
+    "AaiSubject": ArgType(
+        fmt="~ts",
+        to_json="aai:subject_to_json({value})",
+        from_json="aai:subject_from_json({json})",
+        to_print="aai:subject_to_printable({value})",
+    ),
+    # Automation (atm)
+    "AtmDataType": ArgType(
+        fmt="~ts",
+        to_json="atm_data_type:type_to_json({value})",
+        from_json="atm_data_type:type_from_json({json})",
+        to_print="{json}",
+    ),
+    "AtmDataTypes": ArgType(
+        fmt="~ts",
+        to_json="lists:map(fun atm_data_type:type_to_json/1, {value})",
+        from_json="lists:map(fun atm_data_type:type_from_json/1, {json})",
+        to_print=_CSV,
+    ),
+    "AtmStoreTypes": ArgType(
+        fmt="~ts",
+        to_json="lists:map(fun automation:store_type_to_json/1, {value})",
+        from_json="lists:map(fun automation:store_type_from_json/1, {json})",
+        to_print=_CSV,
+    ),
+    "AtmTaskArgumentValueBuilderType": ArgType(
+        fmt="~ts",
+        to_json="atm_task_argument_value_builder:type_to_json({value})",
+        from_json="atm_task_argument_value_builder:type_from_json({json})",
+        to_print="{json}",
+    ),
+    "AtmTaskArgumentValueBuilderTypes": ArgType(
+        fmt="~ts",
+        to_json="lists:map(fun atm_task_argument_value_builder:type_to_json/1, {value})",
+        from_json="lists:map(fun atm_task_argument_value_builder:type_from_json/1, {json})",
+        to_print=_CSV,
+    ),
+    "AtmWorkflowSchemaIds": ArgType(fmt="~ts", to_print=_CSV),
+    "Atom": ArgType(
+        fmt="~ts",
+        to_json="erlang:atom_to_binary({value}, utf8)",
+        from_json="erlang:binary_to_existing_atom({json}, utf8)",
+        to_print="{json}",
+    ),
+    "Binaries": ArgType(fmt="~ts", to_print=_CSV),
+    "Binary": ArgType(fmt="~ts"),
+    "DnsServers": ArgType(
+        fmt="~ts",
+        to_json="""lists:map(fun
+    (default) ->
+        <<"system defaults">>;
+    (Ip) ->
+        element(2, {ok, _} = ip_utils:to_binary(Ip))
+end, {value})""",
+        from_json="""lists:map(fun
+    (<<"system defaults">>) ->
+        default;
+    (Ip) ->
+        element(2, {ok, _} = ip_utils:to_ip4_address(Ip))
+end, {json})""",
+        to_print=_CSV,
+    ),
+    # GRI: Graph Resource Identifier
+    "GriEntityType": ArgType(
+        fmt="~ts",
+        to_json="gri:serialize_type({value})",
+        from_json="gri:deserialize_type({json})",
+        to_print="{json}",
+    ),
+    "Integer": ArgType(fmt="~B"),
+    "InviteTokenType": ArgType(
+        fmt="~ts",
+        to_json="token_type:invite_type_to_str({value})",
+        from_json="token_type:invite_type_from_str({json})",
+    ),
+    "Json": ArgType(fmt="~ts", to_print="json_utils:encode({value})"),
+    # Time series collection (tsc)
+    "MetricConfig": ArgType(
+        fmt="~ts",
+        to_json="jsonable_record:to_json({value}, metric_config)",
+        from_json="jsonable_record:from_json({json}, metric_config)",
+        to_print="metric_config:to_binary({value})",
+    ),
+    "OnedataError": ArgType(
+        fmt="~ts",
+        to_json="errors:to_json({value})",
+        from_json="errors:from_json({json})",
+        to_print='maps:get(<<"description">>, {json})',
+    ),
+    "Path": ArgType(
+        fmt="~ts",
+        to_json="str_utils:to_binary(filename:flatten({value}))",
+        to_print="{json}",
+    ),
+    "ProviderSupportStage": ArgType(
+        to_json="support_stage:serialize(provider, {value})",
+        from_json="support_stage:deserialize(provider, {json})",
+    ),
+    "StorageSupportStage": ArgType(
+        to_json="support_stage:serialize(storage, {value})",
+        from_json="support_stage:deserialize(storage, {json})",
+    ),
+    "TokenType": ArgType(
+        fmt="~ts",
+        to_json="token_type:to_json({value})",
+        from_json="token_type:from_json({json})",
+        to_print="token_type:to_printable({value})",
+    ),
+    "TscLayout": ArgType(
+        fmt="~ts",
+        to_print=(
+            "od_error:format_csv(maps:fold(fun(TimeSeriesName, MetricNames, Acc) ->\n"
+            '    Acc ++ [str_utils:format_bin("~ts -> [~ts]", '
+            "[TimeSeriesName, od_error:format_csv(MetricNames)])]\n"
+            "end, [], {value}))"
+        ),
+    ),
+    "UnverifiedCaveat": ArgType(
+        fmt="~ts",
+        to_json="caveats:to_json({value})",
+        from_json="caveats:from_json({json})",
+        to_print="caveats:unverified_description({value})",
+    ),
+}
+
+
+def get_arg_type(name: str) -> ArgType:
+    """Return the type `name`, as definitions name it."""
+    if name not in ARG_TYPES:
+        raise ValueError(f"Unknown error argument type: {name}")
+    return ARG_TYPES[name]
