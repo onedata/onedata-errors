@@ -1,4 +1,5 @@
 id: relationDoesNotExist
+class: NOT_FOUND
 args:
   - name: childType
     type: Atom
@@ -23,11 +24,10 @@ x-erl-to_json: |
               <<"parentType">> => ParType,
               <<"parentId">> => ParId
           },
-          <<"description">> => od_error:format_description("Bad value: ~ts:~ts ~ts ~ts:~ts.", [
+          <<"description">> => od_error:format_description("The relation does not exist: ~ts:~ts ~ts ~ts:~ts.", [
               gri:serialize_type(ChType), ChId,
               RelationToString,
               gri:serialize_type(ParType), ParId
           ])
       }.
 description: null
-http_code: 400

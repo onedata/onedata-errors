@@ -1,4 +1,9 @@
 id: subdomainDelegationNotSupported
+class: FAILED_PRECONDITION
 description: >-
-  This operation is not available, since subdomain delegation is not supported by this Onezone service.
-http_code: 400
+  Cannot perform the operation because this Onezone service does not support subdomain
+  delegation.
+errno: ENOTSUP
+reason: >-
+  The operation is not supported in this service's configuration, which POSIX reports
+  as ENOTSUP.

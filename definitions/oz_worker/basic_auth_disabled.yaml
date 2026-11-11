@@ -1,4 +1,4 @@
 id: basicAuthDisabled
+class: FAILED_PRECONDITION
 description: >-
-  Basic auth (username & password authentication) is disabled for this user.
-http_code: 400
+  Basic authentication (with username and password) is disabled for the user.
