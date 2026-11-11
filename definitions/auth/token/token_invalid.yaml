@@ -1,6 +1,5 @@
 id: tokenInvalid
 frozen: true
+class: INVALID_ARGUMENT
 description: >-
-  Provided token was correctly decoded, but it is not (or no longer) valid.
-http_code: 400
-errno: EINVAL
+  The token is not valid.

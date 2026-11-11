@@ -1,5 +1,6 @@
 id: unauthorized
 frozen: true
+class: UNAUTHENTICATED
 args:
   - name: authError
     type: OnedataError
@@ -7,5 +8,3 @@ args:
     print_if_null: no details available.
 description: >-
   You must authenticate yourself to perform this operation: {authError}
-http_code: 401
-errno: EACCES

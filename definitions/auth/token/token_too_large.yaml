@@ -1,8 +1,7 @@
 id: tokenTooLarge
+class: INVALID_ARGUMENT
 args:
   - name: limit
     type: Integer
 description: >-
-  Provided token exceeds the allowed size of {limit} characters.
-http_code: 400
-errno: EINVAL
+  The token exceeds the size limit of {limit} characters.

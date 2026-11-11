@@ -1,5 +1,6 @@
 id: inviteTokenUsageLimitReached
+class: RESOURCE_EXHAUSTED
 description: >-
   The usage limit of this invite token has been reached.
-http_code: 400
-errno: EINVAL
+hint: >-
+  Ask the creator of the token for a new invite token.
