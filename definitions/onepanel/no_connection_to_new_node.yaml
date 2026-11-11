@@ -5,3 +5,5 @@ args:
     type: Binary
 description: >-
   Could not connect to the node "{hostname}" to add it to the cluster.
+hint: >-
+  Retry the request later.

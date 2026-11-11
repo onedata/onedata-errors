@@ -2,3 +2,5 @@ id: letsEncryptNotReachable
 class: UNAVAILABLE
 description: >-
   Could not connect to the Let's Encrypt server.
+hint: >-
+  Retry the request later.

@@ -5,3 +5,5 @@ args:
     type: DnsServers
 description: >-
   Could not query any of the DNS servers {servers}.
+hint: >-
+  Retry the request later.

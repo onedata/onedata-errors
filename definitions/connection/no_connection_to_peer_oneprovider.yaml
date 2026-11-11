@@ -1,11 +1,15 @@
 id: noConnectionToPeerOneprovider
+class: UNAVAILABLE
 args:
   - name: providerId
     type: Binary
   - name: providerDomain
     type: Binary
 description: >-
-  Operation failed because the service could not connect 
-  to its peer Oneprovider service (id: "{providerId}", url: "https://{providerDomain}").
-http_code: 503
+  Could not connect to the peer Oneprovider "{providerId}" at "https://{providerDomain}".
+hint: >-
+  Retry the request later.
 errno: ENETUNREACH
+reason: >-
+  An application on a Oneclient mount gets the network failure at once; after
+  EAGAIN, Oneclient would retry a read or a write for up to a few minutes.
