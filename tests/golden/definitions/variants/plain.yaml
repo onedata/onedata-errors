@@ -1,0 +1,21 @@
+id: plain
+class: INVALID_ARGUMENT
+args:
+  - name: noJsonNotPrinted
+    type: Binary
+  - name: noJsonValuePrinted
+    type: Binary
+  - name: noJsonJsonPrinted
+    type: FixtureJsonPrinted
+  - name: noJsonCodePrinted
+    type: Json
+  - name: jsonNotPrinted
+    type: TokenType
+  - name: jsonValuePrinted
+    type: ProviderSupportStage
+  - name: jsonJsonPrinted
+    type: Atom
+  - name: jsonCodePrinted
+    type: TokenType
+description: >-
+  Printed: {noJsonValuePrinted}, {noJsonJsonPrinted}, {noJsonCodePrinted}, {jsonValuePrinted}, {jsonJsonPrinted}, {jsonCodePrinted}.

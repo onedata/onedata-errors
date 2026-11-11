@@ -1,0 +1,53 @@
+id: allTypes
+class: INVALID_ARGUMENT
+args:
+  - name: aaiService
+    type: AaiService
+  - name: aaiSubject
+    type: AaiSubject
+  - name: atmDataType
+    type: AtmDataType
+  - name: atmDataTypes
+    type: AtmDataTypes
+  - name: atmStoreTypes
+    type: AtmStoreTypes
+  - name: atmTaskArgumentValueBuilderType
+    type: AtmTaskArgumentValueBuilderType
+  - name: atmTaskArgumentValueBuilderTypes
+    type: AtmTaskArgumentValueBuilderTypes
+  - name: atmWorkflowSchemaIds
+    type: AtmWorkflowSchemaIds
+  - name: atom
+    type: Atom
+  - name: binaries
+    type: Binaries
+  - name: binary
+    type: Binary
+  - name: dnsServers
+    type: DnsServers
+  - name: griEntityType
+    type: GriEntityType
+  - name: integer
+    type: Integer
+  - name: inviteTokenType
+    type: InviteTokenType
+  - name: json
+    type: Json
+  - name: metricConfig
+    type: MetricConfig
+  - name: onedataError
+    type: OnedataError
+  - name: path
+    type: Path
+  - name: providerSupportStage
+    type: ProviderSupportStage
+  - name: storageSupportStage
+    type: StorageSupportStage
+  - name: tokenType
+    type: TokenType
+  - name: tscLayout
+    type: TscLayout
+  - name: unverifiedCaveat
+    type: UnverifiedCaveat
+description: >-
+  Every type: {aaiService}, {aaiSubject}, {atmDataType}, {atmDataTypes}, {atmStoreTypes}, {atmTaskArgumentValueBuilderType}, {atmTaskArgumentValueBuilderTypes}, {atmWorkflowSchemaIds}, {atom}, {binaries}, {binary}, {dnsServers}, {griEntityType}, {integer}, {inviteTokenType}, {json}, {metricConfig}, {onedataError}, {path}, {providerSupportStage}, {storageSupportStage}, {tokenType}, {tscLayout}, {unverifiedCaveat}.
