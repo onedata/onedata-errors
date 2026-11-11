@@ -1,4 +1,4 @@
-"""Generator for errors.hrl file."""
+"""The headers errors.hrl and error_attrs.hrl."""
 
 from __future__ import annotations
 
@@ -6,28 +6,24 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-
-from ..constants import (
-    ERROR_ATTRS_HRL_FILE_PATH,
-    ERRORS_HRL_FILE_PATH,
-    HORIZONTAL_COMMENT_LINE,
-    INDENT,
-)
-from ..error_definitions import OdError, OdErrorGroup
-from ..loaders.template_loader import Templates
-from .utils import write_to_file
+from .constants import HORIZONTAL_COMMENT_LINE, INDENT
+from .definitions import OdError, OdErrorGroup
+from .render import read_template
 
 
-def generate_errors_headers(error_groups: list[OdErrorGroup], templates: Templates) -> None:
-    generate_error_attrs_hrl(error_groups, templates.error_attrs_hrl)
-    generate_errors_hrl(error_groups, templates.errors_hrl)
-
-
-def generate_error_attrs_hrl(error_groups: list[OdErrorGroup], template: str) -> None:
+def error_attrs_hrl(error_groups: list[OdErrorGroup]) -> str:
+    """Return error_attrs.hrl: the id and type macros of every error, and the id to type map."""
     macros = _generate_error_attrs_id_and_type_macros(error_groups)
     id_to_type_mapping = _build_error_attrs_id_to_type_mapping(error_groups)
-    attrs_content = template.format(macros=macros, id_to_type_mapping=id_to_type_mapping)
-    write_to_file(ERROR_ATTRS_HRL_FILE_PATH, attrs_content)
+    return read_template("error_attrs.hrl.template").format(
+        macros=macros, id_to_type_mapping=id_to_type_mapping
+    )
+
+
+def errors_hrl(error_groups: list[OdErrorGroup]) -> str:
+    """Return errors.hrl: the match and the new macro of every error."""
+    lines = _generate_errors_hrl_group_lines(error_groups)
+    return read_template("errors.hrl.template").format(macros="\n".join(lines))
 
 
 def _generate_error_attrs_id_and_type_macros(
@@ -73,12 +69,6 @@ def _build_error_attrs_id_to_type_mapping(error_groups: list[OdErrorGroup]) -> s
 
 def _generate_error_id_to_type_mapping(od_error: OdError) -> str:
     return f"{INDENT}?{od_error.get_id_macro()} => ?{od_error.get_type_macro()}"
-
-
-def generate_errors_hrl(error_groups: list[OdErrorGroup], template: str) -> None:
-    lines = _generate_errors_hrl_group_lines(error_groups)
-    hrl_content = template.format(macros="\n".join(lines))
-    write_to_file(ERRORS_HRL_FILE_PATH, hrl_content)
 
 
 def _generate_errors_hrl_group_lines(error_groups: list[OdErrorGroup]) -> list[str]:

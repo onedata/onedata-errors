@@ -1,4 +1,4 @@
-"""Generator for individual error modules."""
+"""The module of each error, implementing the od_error behaviour."""
 
 from __future__ import annotations
 
@@ -6,13 +6,12 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-import os
 import re
 from typing import NamedTuple
 
-from ..constants import ERROR_TYPES_DIR, HTTP_CODE_TO_MACRO, INDENT
-from ..error_definitions import OdError, OdErrorGroup
-from .utils import write_to_file
+from .constants import HTTP_CODE_TO_MACRO, INDENT
+from .definitions import OdError, OdErrorGroup
+from .render import read_template
 
 
 class FormatPlaceholders(NamedTuple):
@@ -23,20 +22,20 @@ class FormatPlaceholders(NamedTuple):
     control_sequences: dict[str, str]
 
 
-def generate_error_types(error_groups: list[OdErrorGroup], template: str) -> None:
-    """Generate individual error type modules for each error group."""
-    for group in error_groups:
-        group_dir = os.path.join(ERROR_TYPES_DIR, group.name)
-        os.makedirs(group_dir, exist_ok=True)
+def error_modules(error_groups: list[OdErrorGroup]) -> dict[str, str]:
+    """Return the module of every error, by its path under the generated directory."""
+    template = read_template("error.erl.template")
+    return {
+        f"types/{group.name}/{od_error.type}.erl": _error_module(od_error, template)
+        for group in error_groups
+        for od_error in group.errors
+    }
 
-        for od_error in group.errors:
-            _generate_error_type(od_error, group_dir, template)
 
-
-def _generate_error_type(od_error: OdError, output_dir: str, template: str) -> None:
+def _error_module(od_error: OdError, template: str) -> str:
     includes = "\n".join(f'-include("{hrl}").' for hrl in od_error.ctx.includes)
 
-    erl_content = template.format(
+    return template.format(
         includes=includes,
         error_type=od_error.type,
         to_json=_generate_to_json_callback(od_error),
@@ -44,9 +43,6 @@ def _generate_error_type(od_error: OdError, output_dir: str, template: str) -> N
         to_http_code=_generate_to_http_code_callback(od_error),
         to_errno=_generate_to_errno_callback(od_error),
     )
-
-    file_path = os.path.join(output_dir, f"{od_error.type}.erl")
-    write_to_file(file_path, erl_content)
 
 
 def _generate_to_json_callback(od_error: OdError) -> str:

@@ -1,4 +1,4 @@
-"""Common utilities for generators."""
+"""Reading the templates of the generated files, and helpers of the Erlang code they share."""
 
 from __future__ import annotations
 
@@ -6,18 +6,21 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-from ..constants import INDENT
+import os
 
+from .constants import INDENT
+
+TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 MAX_LINE_LENGTH = 80
 
 
-def write_to_file(file_path: str, content: str) -> None:
-    """Write content to file with UTF-8 encoding."""
-    with open(file_path, "w", encoding="utf-8") as f:
-        f.write(content)
+def read_template(name: str) -> str:
+    """Return the text of the template `name` in `templates/`."""
+    with open(os.path.join(TEMPLATES_DIR, name), encoding="utf-8") as f:
+        return f.read()
 
 
-def build_union_type(type_name: str, alternatives: list[str]) -> str:
+def union_type(type_name: str, alternatives: list[str]) -> str:
     """Build the spec of an Erlang union type, wrapped at MAX_LINE_LENGTH."""
     lines = []
     line_alternatives: list[str] = []

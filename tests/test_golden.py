@@ -36,17 +36,16 @@ class FixtureJsonPrinted(ErrorArgType):
 
 
 def test_generated_modules_match_expected(
-    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     TypeLoader.load_types()
     monkeypatch.setitem(TypeRegistry._types, "FixtureJsonPrinted", FixtureJsonPrinted)
-    # the generator reads definitions/ and writes generated/ relative to the working dir
-    (tmp_path / "definitions").symlink_to(GOLDEN_DIR / "definitions")
-    monkeypatch.chdir(tmp_path)
 
-    gen_erl.main()
+    files = gen_erl.generate(str(GOLDEN_DIR / "definitions"), "test")
 
-    generated = _read_modules(tmp_path / "generated" / "erlang" / "types")
+    generated = {
+        path[len("types/") :]: text for path, text in files.items() if path.startswith("types/")
+    }
     if request.config.getoption("--update-golden"):
         _write_modules(EXPECTED_DIR, generated)
     expected = _read_modules(EXPECTED_DIR)

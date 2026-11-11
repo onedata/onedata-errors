@@ -15,9 +15,8 @@ import yaml
 
 from generators.erlang import gen_erl
 from generators.erlang.constants import ERROR_CLASSES, HTTP_CODE_TO_MACRO
-from generators.erlang.error_definitions import OdError
-from generators.erlang.generators.od_error import build_http_code_type, generate_version
-from generators.erlang.loaders.error_definitions_loader import load_error_definitions
+from generators.erlang.definitions import OdError, load_definitions
+from generators.erlang.od_error import http_code_type
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
@@ -26,9 +25,7 @@ PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
 @pytest.fixture(scope="module")
 def od_errors() -> list[OdError]:
     # loading also validates errno values and argument types (raises on unknown ones)
-    with pytest.MonkeyPatch.context() as mp:
-        mp.chdir(REPO_ROOT)
-        groups = load_error_definitions()
+    groups = load_definitions(str(REPO_ROOT / "definitions"))
     return [error for group in groups for error in group.errors]
 
 
@@ -58,10 +55,10 @@ def test_http_codes_are_known(od_errors: list[OdError]) -> None:
 
 
 def test_http_code_type_covers_all_known_codes() -> None:
-    http_code_type = build_http_code_type()
+    spec = http_code_type()
 
-    assert [int(code) for code in re.findall(r"\d+", http_code_type)] == sorted(HTTP_CODE_TO_MACRO)
-    assert http_code_type.endswith(".")
+    assert [int(code) for code in re.findall(r"\d+", spec)] == sorted(HTTP_CODE_TO_MACRO)
+    assert spec.endswith(".")
 
 
 def test_description_is_given_unless_to_json_is_custom(od_errors: list[OdError]) -> None:
@@ -118,21 +115,16 @@ def test_retired_ids_are_not_reused() -> None:
     assert not ids & set(retired)
 
 
-def test_class_gives_http_code_and_errno(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    module = _generate_module(
-        tmp_path, monkeypatch, "class: UNAVAILABLE\ndescription: Took too long.\n"
-    )
+def test_class_gives_http_code_and_errno(tmp_path: Path) -> None:
+    module = _generate_module(tmp_path, "class: UNAVAILABLE\ndescription: Took too long.\n")
 
     assert "?HTTP_503_SERVICE_UNAVAILABLE." in module
     assert "{true, ?EAGAIN}." in module
 
 
-def test_override_replaces_default_of_class(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_override_replaces_default_of_class(tmp_path: Path) -> None:
     module = _generate_module(
         tmp_path,
-        monkeypatch,
         "class: UNAVAILABLE\n"
         "errno: ETIMEDOUT\n"
         "reason: The client retries a write after ETIMEDOUT.\n"
@@ -143,13 +135,9 @@ def test_override_replaces_default_of_class(
     assert "{true, ?ETIMEDOUT}." in module
 
 
-def test_hint_goes_to_json_next_to_description(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_hint_goes_to_json_next_to_description(tmp_path: Path) -> None:
     module = _generate_module(
-        tmp_path,
-        monkeypatch,
-        'class: UNAVAILABLE\ndescription: Took too long.\nhint: Retry "later".\n',
+        tmp_path, 'class: UNAVAILABLE\ndescription: Took too long.\nhint: Retry "later".\n'
     )
 
     assert '<<"description">> => <<"Took too long.">>,\n' in module
@@ -171,106 +159,97 @@ def test_hint_goes_to_json_next_to_description(
         ("class: UNAVAILABLE\nfrozen: yes please\n", "'frozen'"),
     ],
 )
-def test_invalid_definition_is_refused(
-    definition: str, message: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _write_definition(tmp_path, "description: Took too long.\n" + definition)
-    monkeypatch.chdir(tmp_path)
+def test_invalid_definition_is_refused(definition: str, message: str, tmp_path: Path) -> None:
+    definitions_dir = _write_definition(tmp_path, "description: Took too long.\n" + definition)
 
     with pytest.raises(ValueError, match=message):
-        load_error_definitions()
+        load_definitions(definitions_dir)
 
 
-def test_generator_emits_module_per_error(
-    od_errors: list[OdError], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # the generator reads definitions/ and writes generated/ relative to the working dir
-    (tmp_path / "definitions").symlink_to(REPO_ROOT / "definitions")
-    monkeypatch.chdir(tmp_path)
+def test_generator_emits_module_per_error(od_errors: list[OdError]) -> None:
+    files = gen_erl.generate(str(REPO_ROOT / "definitions"), "test")
 
-    gen_erl.main()
-
-    out_dir = tmp_path / "generated" / "erlang"
     for header in ["errno.hrl", "errors.hrl", "error_attrs.hrl", "errors.erl", "od_error.erl"]:
-        assert (out_dir / header).is_file()
-    modules = {path.stem for path in (out_dir / "types").rglob("*.erl")}
+        assert header in files
+    modules = {Path(path).stem for path in files if path.startswith("types/")}
     assert modules == {error.type for error in od_errors}
 
 
-def test_tilde_in_description_is_escaped_in_format_string(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_generation_writes_nothing(tmp_path: Path) -> None:
+    definitions_dir = _write_definition(
+        tmp_path, "class: UNAVAILABLE\ndescription: Took too long.\n"
+    )
+
+    files = gen_erl.generate(definitions_dir, "test")
+
+    assert "types/general/od_error_took_too_long.erl" in files
+    assert [path.name for path in tmp_path.iterdir()] == ["definitions"]
+
+
+def test_writing_replaces_the_output_dir(tmp_path: Path) -> None:
+    # a module of a removed error mustn't stay behind for ctool to copy
+    output_dir = tmp_path / "generated" / "erlang"
+    (output_dir / "types").mkdir(parents=True)
+    (output_dir / "types" / "od_error_removed.erl").write_text("", encoding="utf-8")
+
+    gen_erl.write_files(str(output_dir), {"types/general/od_error_new.erl": "new"})
+
+    written = [path.relative_to(output_dir).as_posix() for path in output_dir.rglob("*.erl")]
+    assert written == ["types/general/od_error_new.erl"]
+
+
+def test_tilde_in_description_is_escaped_in_format_string(tmp_path: Path) -> None:
     # a description with a placeholder becomes an Erlang format string
-    definitions_dir = tmp_path / "definitions" / "general"
-    definitions_dir.mkdir(parents=True)
-    (definitions_dir / "took_too_long.yaml").write_text(
-        "id: tookTooLong\n"
+    module = _generate_module(
+        tmp_path,
         "args:\n"
         "  - name: operation\n"
         "    type: Binary\n"
         "description: Took ~5 s for {operation}.\n"
         "class: UNAVAILABLE\n",
-        encoding="utf-8",
     )
-    monkeypatch.chdir(tmp_path)
 
-    gen_erl.main()
-
-    module = tmp_path / "generated" / "erlang" / "types" / "general" / "od_error_took_too_long.erl"
-    assert '"Took ~~5 s for ~ts."' in module.read_text(encoding="utf-8")
+    assert '"Took ~~5 s for ~ts."' in module
 
 
 def test_version_is_unknown_without_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PATH", str(tmp_path))
 
-    assert generate_version() == "unknown"
+    assert gen_erl.read_version() == "unknown"
 
 
-def test_file_that_is_not_yaml_stops_the_loader(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_file_that_is_not_yaml_stops_the_loader(tmp_path: Path) -> None:
     definitions_dir = tmp_path / "definitions" / "general"
     definitions_dir.mkdir(parents=True)
     (definitions_dir / "not_found.yml").write_text("id: notFound\n", encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
 
     with pytest.raises(ValueError, match=r"not_found\.yml"):
-        load_error_definitions()
+        load_definitions(str(tmp_path / "definitions"))
 
 
-def test_argument_error_names_the_definition(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    definitions_dir = tmp_path / "definitions" / "general"
-    definitions_dir.mkdir(parents=True)
-    (definitions_dir / "took_too_long.yaml").write_text(
-        "id: tookTooLong\n"
+def test_argument_error_names_the_definition(tmp_path: Path) -> None:
+    definitions_dir = _write_definition(
+        tmp_path,
         "args:\n"
         "  - name: operation\n"
         "    type: NoSuchType\n"
         "description: Took too long for {operation}.\n"
         "class: UNAVAILABLE\n",
-        encoding="utf-8",
     )
-    monkeypatch.chdir(tmp_path)
 
     with pytest.raises(ValueError, match=r"NoSuchType.*took_too_long\.yaml"):
-        load_error_definitions()
+        load_definitions(definitions_dir)
 
 
-def _write_definition(root: Path, definition: str) -> None:
+def _write_definition(root: Path, definition: str) -> str:
     definitions_dir = root / "definitions" / "general"
     definitions_dir.mkdir(parents=True)
     (definitions_dir / "took_too_long.yaml").write_text(
         "id: tookTooLong\n" + definition, encoding="utf-8"
     )
+    return str(root / "definitions")
 
 
-def _generate_module(root: Path, monkeypatch: pytest.MonkeyPatch, definition: str) -> str:
-    _write_definition(root, definition)
-    monkeypatch.chdir(root)
-
-    gen_erl.main()
-
-    module = root / "generated" / "erlang" / "types" / "general" / "od_error_took_too_long.erl"
-    return module.read_text(encoding="utf-8")
+def _generate_module(root: Path, definition: str) -> str:
+    files = gen_erl.generate(_write_definition(root, definition), "test")
+    return files["types/general/od_error_took_too_long.erl"]
