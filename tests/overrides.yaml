@@ -1,0 +1,21 @@
+# The errors that override the HTTP code or errno of their class, each with a reason in
+# its definition. A new override shows up here in review; test_definitions.py compares
+# this list with the definitions.
+atmLaneEmpty: {errno: ENOTSUP}
+atmParallelBoxEmpty: {errno: ENOTSUP}
+atmWorkflowEmpty: {errno: ENOTSUP}
+autoStorageImportNotSupported: {errno: ENOTSUP}
+badValueIdNotFound: {http_code: 400}
+basicAuthNotSupported: {errno: ENOTSUP}
+internalServerError: {errno: EAGAIN}
+noConnectionToOnezone: {errno: ENETUNREACH}
+noConnectionToPeerOneprovider: {errno: ENETUNREACH}
+notSupportedForSymlinks: {errno: ENOTSUP}
+requiresAutoStorageImportMode: {errno: ENOTSUP}
+requiresImportedStorage: {errno: ENOTSUP}
+requiresNonImportedStorage: {errno: ENOTSUP}
+requiresPosixCompatibleStorage: {errno: ENOTSUP}
+requiresReadonlyStorage: {errno: ENOTSUP}
+statOperationNotSupported: {errno: ENOTSUP}
+storageImportNotSupported: {errno: ENOTSUP}
+subdomainDelegationNotSupported: {errno: ENOTSUP}

@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 from generators.erlang import gen_erl
-from generators.erlang.constants import HTTP_CODE_TO_MACRO
+from generators.erlang.constants import ERROR_CLASSES, HTTP_CODE_TO_MACRO
 from generators.erlang.error_definitions import OdError
 from generators.erlang.generators.od_error import build_http_code_type, generate_version
 from generators.erlang.loaders.error_definitions_loader import load_error_definitions
@@ -84,6 +84,27 @@ def test_frozen_errors_keep_their_id_and_details(od_errors: list[OdError]) -> No
     frozen = {e.id: sorted(arg.name for arg in e.args) for e in od_errors if e.frozen}
 
     assert frozen == {id: sorted(keys) for id, keys in pattern.items()}
+
+
+def test_overrides_of_class_defaults_are_listed(od_errors: list[OdError]) -> None:
+    listed = yaml.safe_load((REPO_ROOT / "tests" / "overrides.yaml").read_text("utf-8"))
+    overrides = {}
+    for error in od_errors:
+        if error.error_class is None:
+            continue
+        default = ERROR_CLASSES[error.error_class]
+        changed = {
+            key: value
+            for key, value, default_value in (
+                ("http_code", error.http_code, default.http_code),
+                ("errno", error.errno, default.errno),
+            )
+            if value != default_value
+        }
+        if changed:
+            overrides[error.id] = changed
+
+    assert overrides == listed
 
 
 def test_retired_ids_are_not_reused() -> None:
