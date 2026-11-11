@@ -66,11 +66,28 @@ make check           # lint, type-check, and test
 make builder-check   # generator output on the builder's Python 3.8 (requires docker)
 ```
 
+`make help` lists all targets. The tests in `tests/` check the consistency of
+the error definitions, run the generator end to end, and compare the error
+modules that it generates from the definitions in `tests/golden/` with the
+expected ones.
+
 `make builder-check` needs Docker to run the builder image, the image that
 ctool's build runs in (`BUILDER_IMAGE` in the Makefile). It runs
 the generator there, on the image's Python 3.8, and compares the output
 with the output of `.venv`. A change to the generator's code needs it; see
 [Changing the generator's code](CONTRIBUTING.md#changing-the-generators-code).
+Without Docker, compare with uv's Python 3.8 instead:
 
-`make help` lists all targets. The tests in `tests/` check the consistency of
-the error definitions and run the generator end to end.
+```bash
+uv python install 3.8   # once
+out=$(mktemp -d)
+make erlang PYTHON=.venv/bin/python && mv generated "$out/venv"
+uv run --no-project --python 3.8 --with 'pyyaml>=6.0' python -m generators.erlang.gen_erl
+diff -r "$out/venv" generated && echo "Python 3.8 output matches"
+```
+
+uv's Python and PyYAML aren't the image's, but the comparison fails, as
+`make builder-check` does, on code that needs a newer Python. Neither runs the
+code that no definition reaches; for that code, run the tests on Python 3.8, as
+[Changing the generator's code](CONTRIBUTING.md#changing-the-generators-code)
+says.

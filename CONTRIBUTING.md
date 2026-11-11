@@ -221,7 +221,8 @@ x-erl-headers:
     - alias: requirements
       # the macro itself
       ref: ?USERNAME_REQUIREMENTS_DESCRIPTION
-      # (optional) fmt_control_sequence: how the value is printed, ~ts by default
+      # (optional) fmt_control_sequence: how the macro's value is printed, ~ts by
+      # default
 description: >-
   Bad value: {requirements}
 ```
@@ -263,8 +264,8 @@ not to retry until someone changes the state is `FAILED_PRECONDITION`.
 
 `ERROR_CLASSES` in `generators/erlang/constants.py` holds the same classes:
 only those that the catalog uses, so gRPC's `OUT_OF_RANGE` and `DATA_LOSS`
-have no error here. A new class needs a row in `ERROR_CLASSES` and in the
-table above, with the reason why no class here fits.
+have no error here. A new class needs an entry in `ERROR_CLASSES` and a row
+in the table above, with the reason why no class here fits.
 
 When several classes fit, take the most specific: `NOT_FOUND`,
 `ALREADY_EXISTS`, and `RESOURCE_EXHAUSTED` before `FAILED_PRECONDITION`. A few
@@ -389,8 +390,8 @@ How the text goes into the YAML:
   spaces. A space at the end of a line then doubles the space in the text.
 - Use `|-` for a description of several lines: it keeps the newlines.
 - A value goes into the text as its argument's type prints it, by the type's
-  `print_encoding_strategy` and `fmt_control_sequence`; a null value of a
-  nullable argument prints the argument's `print_if_null`. See
+  `to_print` and `fmt`; a null value of a nullable argument prints the
+  argument's `print_if_null`. See
   [Argument types](#argument-types).
 
 ## Writing a hint
@@ -449,6 +450,9 @@ an error by its `id`. So:
 
 ## Changing the generator's code
 
+A change to the generator's code has to run on Python 3.8, and two
+comparisons show what it does to the generated code.
+
 ctool's build runs the generator with the system `python3` of the builder
 image, without uv, and that's Python 3.8. So:
 
@@ -460,17 +464,57 @@ image, without uv, and that's Python 3.8. So:
 - **Run `make builder-check` as well as `make check`.** It runs the
   generator in the builder image and compares the output with the output of
   the Python of `.venv`; see the README's
-  [Development](README.md#development).
+  [Development](README.md#development), which also gives a way without
+  Docker. It runs only the code that generating the current definitions
+  reaches, so run the tests on Python 3.8 too: they also reach the code that
+  refuses an invalid definition.
+
+  ```bash
+  uv run --no-project --python 3.8 --with 'pyyaml>=6.0' --with pytest \
+      python -m pytest
+  ```
+
 - **A new runtime dependency goes into the builder image first.** The team
   builds the image in `dockers-devel`. Propose the dependency in an
   [issue](#reporting-issues) before the change that needs it.
+
+`make check` runs the first of the two comparisons, `tests/test_golden.py`,
+and fails on any difference. It generates the error modules of the definitions
+in `tests/golden/definitions/`, and compares them with the expected ones in
+`tests/golden/expected/`. These definitions hold an argument of every type,
+and an argument for each combination of a [`to_json` and a
+`to_print`](#type-attributes), each plain and nullable, and with
+`print_if_null` where it's printed. When your change alters the error modules
+on purpose, write the expected ones anew; the diff of `tests/golden/expected/`
+then shows what it alters:
+
+```bash
+uv run pytest tests/test_golden.py --update-golden
+```
+
+The second comparison covers what the first doesn't: the other generated
+files, such as `errors.hrl` and `od_error.erl`, and the modules of the real
+definitions. It compares the whole output without your change and with it:
+
+```bash
+out=$(mktemp -d)
+git stash -u                          # set your change aside
+make erlang PYTHON=.venv/bin/python && mv generated "$out/before"
+git stash pop                         # bring it back
+make erlang PYTHON=.venv/bin/python
+diff -r "$out/before" generated
+```
+
+With your change committed, check out the commit that it starts from in place
+of `git stash -u`, and your change again in place of `git stash pop`;
+`od_error.erl` then also differs in the commit that it stamps.
 
 ## Argument types
 
 An argument's `type` says how the generated code encodes its value to JSON,
 decodes it from JSON, and prints it in the description. A generator has to
-implement each type. The Erlang generator's implementations are
-in `generators/erlang/error_args/types/`, a class per type.
+implement each type. The Erlang generator's implementations are the entries of
+`ARG_TYPES` in `generators/erlang/arg_types.py`, an entry per type.
 
 ### Available types
 
@@ -509,35 +553,27 @@ in `generators/erlang/error_args/types/`, a class per type.
 
 For the Erlang generator:
 
-1. Create a file in `generators/erlang/error_args/types/`.
-2. Define in it a class that inherits from `ErrorArgType` and sets the
+1. Add an entry to `ARG_TYPES` in `generators/erlang/arg_types.py`: the name
+   of the type, as the definitions write it, and an `ArgType` that sets the
    [attributes](#type-attributes) in which the type differs from the
-   defaults. The name of the class is the type's name in the definitions, and
-   the generator finds the class by itself: a new type needs no
-   registration.
+   defaults.
 
    ```python
-   from __future__ import annotations
-
-   from typing import ClassVar
-
-   from ..base import ErrorArgType
-   from ..translation.expressions import SimpleExpression
-   from ..translation.strategies import CustomStrategy, JsonEncodingStrategy
-
-
-   class MyType(ErrorArgType):
-       """My custom type."""
-
-       fmt_control_sequence: ClassVar[str] = "~ts"
-       json_encoding_strategy: ClassVar[JsonEncodingStrategy] = CustomStrategy(
-           SimpleExpression("my_module:to_json({erl_var})")
-       )
+   "MyType": ArgType(
+       fmt="~ts",
+       to_json="my_module:to_json({value})",
+       from_json="my_module:from_json({json})",
+   ),
    ```
 
-   The functions that its strategies call, such as `my_module:to_json/1`,
+   The functions that its expressions call, such as `my_module:to_json/1`,
    live in ctool, where the generated code runs.
-
+2. Add an argument of the type to
+   `tests/golden/definitions/types/all_types.yaml`, with its placeholder in
+   the description, and write the expected modules anew:
+   `uv run pytest tests/test_golden.py --update-golden`. The diff of
+   `tests/golden/expected/types/od_error_all_types.erl` shows the code that
+   the type generates.
 3. Add the type to the table of [available types](#available-types).
 4. Run `make check` and `make builder-check`: a type is part of the
    [generator's code](#changing-the-generators-code).
@@ -546,37 +582,32 @@ For the Erlang generator:
 
 #### Type attributes
 
-A class sets what differs from the defaults of `ErrorArgType`:
+An `ArgType` sets what differs from these defaults:
 
-| Attribute | Decides | Default |
-|---|---|---|
-| `fmt_control_sequence` | the Erlang format control sequence that prints the value in the description | `~w` |
-| `json_encoding_strategy` | how the value is encoded to JSON | `DirectStrategy()` |
-| `json_decoding_strategy` | how the value is decoded from JSON | `DirectStrategy()` |
-| `print_encoding_strategy` | how the value is turned into what the description prints | `DirectStrategy()` |
+| Attribute | Decides | Names the value by | Default |
+|---|---|---|---|
+| `fmt` | the Erlang format control sequence that prints the value in the description | — | `~w` |
+| `to_json` | the JSON form of the value | `{value}` | `{value}`, the value as it is |
+| `from_json` | the value, from its JSON form | `{json}` | `{json}`, the JSON form as it is |
+| `to_print` | what the description prints | `{value}` or `{json}` | `{value}`, the value as it is |
 
-The strategies are in `generators/erlang/error_args/translation/strategies.py`:
+The last three are Erlang expressions, in which `{value}` stands for the
+variable that holds the value, and `{json}` for the one that holds its JSON
+form. An expression:
 
-- **`DirectStrategy()`** — uses the value unchanged.
-- **`CustomStrategy(expression)`** — passes the value through an Erlang
-  expression, such as the call of a function.
-- **`FromJsonStrategy()`** — for printing alone: prints the JSON form of the
-  value.
-- **`CSVPrintEncodingStrategy`** — a ready-made `CustomStrategy` that calls
-  `od_error:format_csv/1` on the JSON form, for printing.
+- **Uses its placeholder and no other `{name}`** — a test refuses any other,
+  which the generator would leave in the Erlang as it is. The test counts
+  every word in braces, so a tuple of one atom takes spaces: `{ error }`.
+- **Writes Erlang braces as they are** — as in `{ok, _}`.
+- **May span several lines** — each indented relative to the first, as in
+  `DnsServers`.
+- **Generates no code when it's only its placeholder** — the module then uses
+  the variable itself, with no line of its own: `to_print="{json}"` prints the
+  JSON form as it is.
 
-An expression names the value by a placeholder: `{erl_var}` is the Erlang
-variable that holds the value, and `{json_var}` the one that holds its JSON
-form. Encoding to JSON offers `{erl_var}`, decoding from JSON `{json_var}`,
-and printing both; a placeholder that the strategy doesn't offer stops the
-generator with an error. The generator fills the placeholders with Python's
-`str.format`, so a brace of the Erlang code in an expression is doubled:
-`{{ok, _}}`.
-
-The example above sets only `json_encoding_strategy`, so decoding gives the
-argument the value's JSON form unchanged.
-`generators/erlang/error_args/types/token_type.py` is a type that sets all
-three strategy attributes.
+A list type prints its JSON form as comma-separated values:
+`to_print="od_error:format_csv({json})"`. `TokenType` is a type that sets all
+four attributes.
 
 ## Adding a POSIX error code
 
