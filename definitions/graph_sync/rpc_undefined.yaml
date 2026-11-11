@@ -1,5 +1,4 @@
 id: rpcUndefined
+class: INVALID_ARGUMENT
 description: >-
-  GraphSync error: requested RPC operation is not defined.
-http_code: 400
-errno: EINVAL
+  The requested RPC operation is not defined.
