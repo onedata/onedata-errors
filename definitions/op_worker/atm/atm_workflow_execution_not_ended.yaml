@@ -1,4 +1,6 @@
 id: atmWorkflowExecutionNotEnded
+class: FAILED_PRECONDITION
 description: >-
   Specified automation workflow execution has not ended yet.
-http_code: 400
+hint: >-
+  Wait until the workflow execution ends, or cancel it.

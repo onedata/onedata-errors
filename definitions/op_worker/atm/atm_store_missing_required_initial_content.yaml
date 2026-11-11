@@ -1,4 +1,6 @@
 id: atmStoreMissingRequiredInitialContent
+class: INVALID_ARGUMENT
 description: >-
-  Missing initial content required to create an automation store.
-http_code: 400
+  The automation store requires initial content, but none was provided.
+hint: >-
+  Provide initial content for the store when scheduling the workflow execution.

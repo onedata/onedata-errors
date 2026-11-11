@@ -1,9 +1,10 @@
 id: atmTaskExecutionInitiationFailed
+class: INVALID_ARGUMENT
 args:
   - name: atmTaskSchemaId
     type: Binary
   - name: specificError
     type: OnedataError
 description: >-
-  Failed to initiate automation task execution (ID: "{atmTaskSchemaId}"): {specificError}
-http_code: 400
+  Could not initiate the execution of the automation task "{atmTaskSchemaId}":
+  {specificError}

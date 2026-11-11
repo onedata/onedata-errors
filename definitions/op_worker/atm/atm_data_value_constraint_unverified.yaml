@@ -1,4 +1,5 @@
 id: atmDataValueConstraintUnverified
+class: INVALID_ARGUMENT
 args:
   - name: value
     type: Json
@@ -7,5 +8,4 @@ args:
   - name: valueConstraints
     type: Json
 description: >-
-  Provided value of type "{type}" doesn't meet the constraints: "{valueConstraints}".
-http_code: 400
+  The value of type "{type}" does not meet the constraints: {valueConstraints}.

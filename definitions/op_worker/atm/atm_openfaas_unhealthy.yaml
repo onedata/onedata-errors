@@ -1,4 +1,7 @@
 id: atmOpenfaasUnhealthy
+class: UNAVAILABLE
 description: >-
   The OpenFaaS service is unhealthy.
-http_code: 503
+hint: >-
+  Retry later, and check the OpenFaaS service and its configuration if the problem
+  persists.

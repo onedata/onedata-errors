@@ -1,5 +1,5 @@
 id: atmLaneExecutionRetryFailed
+class: FAILED_PRECONDITION
 description: >-
-  Failed to retry specified lane execution. Lane execution can be retried only
-  if all items have been processed but some of them failed.
-http_code: 400
+  Cannot retry the lane execution: it can be retried only when all its items were
+  processed and some of them failed.

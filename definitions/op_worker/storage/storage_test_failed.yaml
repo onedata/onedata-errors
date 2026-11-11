@@ -1,4 +1,5 @@
 id: storageTestFailed
+class: INVALID_ARGUMENT
 args:
   - name: operation
     type: Atom
@@ -28,5 +29,3 @@ x-erl-from_json: |
       ?ERR_STORAGE_TEST_FAILED(ErrorCtx, binary_to_atom(Operation, utf8)).
 description: >-
   Storage diagnostics failed on the "{operation}" test. More information can be found in the logs.
-http_code: 400
-errno: EIO

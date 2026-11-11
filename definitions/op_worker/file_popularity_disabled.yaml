@@ -1,4 +1,6 @@
 id: filePopularityDisabled
+class: FAILED_PRECONDITION
 description: >-
   File popularity is disabled for this space support.
-http_code: 400
+hint: >-
+  Enable file popularity for this space support in Onepanel.

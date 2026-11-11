@@ -1,4 +1,5 @@
 id: forbiddenForCurrentArchiveState
+class: FAILED_PRECONDITION
 args:
   - name: currentState
     type: Atom
@@ -11,7 +12,7 @@ x-erl-to_json: |
           <<"id">> => ?ERR_FORBIDDEN_FOR_CURRENT_ARCHIVE_STATE_ID,
           <<"ctx">> => od_error:ctx_to_json(ErrorCtx),
           <<"description">> => od_error:format_description(
-              "This operation is forbidden while the archive state is ~ts. Allowed states are: ~ts.",
+              "The operation is not allowed in the archive state \"~ts\"; allowed states: ~ts.",
               [CurrentState, od_error:format_csv(AllowedStates)]
           ),
           <<"details">> => #{
@@ -36,6 +37,5 @@ x-erl-from_json: |
           [binary_to_existing_atom(StateBin) || StateBin <- json_utils:decode(AllowedStates)]
       ).
 description: >-
-  This operation is forbidden while the archive state is {currentState}.
-  Allowed states are: {allowedStates}.
-http_code: 400
+  The operation is not allowed in the archive state "{currentState}"; allowed states:
+  {allowedStates}.

@@ -1,5 +1,8 @@
 id: requiresAutoStorageImportMode
+class: FAILED_PRECONDITION
 description: >-
   This operation requires a space with auto storage import mode.
-http_code: 400
-errno: EINVAL
+errno: ENOTSUP
+reason: >-
+  The operation is not supported for this kind of file or storage backend,
+  which POSIX reports as ENOTSUP.

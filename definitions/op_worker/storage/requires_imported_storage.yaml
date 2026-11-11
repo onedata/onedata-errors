@@ -1,9 +1,12 @@
 id: requiresImportedStorage
+class: FAILED_PRECONDITION
 args:
   - name: storageId
     type: Binary
 description: >-
-  Cannot apply for the storage backend "{storageId}".
-  This operation requires an imported storage backend.
-http_code: 400
-errno: EINVAL
+  The operation requires an imported storage backend, and the storage backend
+  "{storageId}" is not imported.
+errno: ENOTSUP
+reason: >-
+  The operation is not supported for this kind of file or storage backend,
+  which POSIX reports as ENOTSUP.

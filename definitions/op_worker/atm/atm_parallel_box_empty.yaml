@@ -1,7 +1,12 @@
 id: atmParallelBoxEmpty
+class: FAILED_PRECONDITION
 args:
   - name: atmParallelBoxSchemaId
     type: Binary
 description: >-
-  Bad automation parallel box: parallel box (ID: "{atmParallelBoxSchemaId}") must not be empty.
-http_code: 400
+  Cannot execute the automation parallel box "{atmParallelBoxSchemaId}" because it has
+  no tasks.
+errno: ENOTSUP
+reason: >-
+  Onezone accepts such a schema, but Oneprovider does not support executing it
+  yet, which POSIX reports as ENOTSUP.

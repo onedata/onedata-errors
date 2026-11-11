@@ -1,9 +1,9 @@
 id: atmInvalidStatusTransition
+class: FAILED_PRECONDITION
 args:
   - name: prevStatus
     type: Atom
   - name: newStatus
     type: Atom
 description: >-
-  Invalid status transition from "{prevStatus}" to "{newStatus}".
-http_code: 400
+  Cannot change the status from "{prevStatus}" to "{newStatus}".

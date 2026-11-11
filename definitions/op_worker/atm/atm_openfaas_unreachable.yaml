@@ -1,4 +1,7 @@
 id: atmOpenfaasUnreachable
+class: UNAVAILABLE
 description: >-
-  Cannot connect to the OpenFaaS service.
-http_code: 400
+  Could not connect to the OpenFaaS service.
+hint: >-
+  Retry later, and check the OpenFaaS service and its configuration if the problem
+  persists.

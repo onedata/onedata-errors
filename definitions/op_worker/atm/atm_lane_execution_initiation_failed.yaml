@@ -1,9 +1,10 @@
 id: atmLaneExecutionInitiationFailed
+class: INVALID_ARGUMENT
 args:
   - name: atmLaneSchemaId
     type: Binary
   - name: specificError
     type: OnedataError
 description: >-
-  Failed to initiate automation lane execution (ID: "{atmLaneSchemaId}"): {specificError}
-http_code: 400
+  Could not initiate the execution of the automation lane "{atmLaneSchemaId}":
+  {specificError}

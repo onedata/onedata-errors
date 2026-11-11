@@ -1,5 +1,6 @@
 id: quotaExceeded
+class: RESOURCE_EXHAUSTED
 description: >-
   Space's storage quota has been exceeded.
-http_code: 400
-errno: ENOSPC
+hint: >-
+  Free up storage in the space, or ask for a larger support of the space.
