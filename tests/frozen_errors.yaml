@@ -1,0 +1,15 @@
+# The errors that Oneproviders older than 26.0 match in their code, each with the keys
+# of its details. Their id and these keys stay as they are; test_definitions.py
+# compares this list with the definitions marked `frozen: true`.
+badMessage: [message]
+badValueIdNotFound: [key]
+badValueIdentifier: [key]
+badValueIdentifierOccupied: [key]
+externalServiceOperationFailed: [serviceName]
+internalServerError: [reference]
+temporaryFailure: []
+timeSeriesCollectionMissingLayout: [missingLayout]
+tokenCaveatUnverified: [caveat]
+tokenInvalid: []
+tokenRevoked: []
+unauthorized: [authError]

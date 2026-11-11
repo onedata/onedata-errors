@@ -57,6 +57,11 @@ def _generate_to_json_callback(od_error: OdError) -> str:
     encoding_tokens, details_tokens = _generate_encoding_and_details(od_error, fmt_info)
 
     description_tokens = _generate_description_tokens(od_error.description, fmt_info)
+    hint_tokens: list[str] = []
+    if od_error.hint:
+        # the description stops being the last key of the map
+        description_tokens[-1] = description_tokens[-1].rstrip("\n") + ",\n"
+        hint_tokens = [f'{2 * INDENT}<<"hint">> => <<"{_escape_binary_text(od_error.hint)}">>\n']
 
     return "".join(
         [
@@ -68,6 +73,7 @@ def _generate_to_json_callback(od_error: OdError) -> str:
             *details_tokens,
             f'{2 * INDENT}<<"description">> => ',
             *description_tokens,
+            *hint_tokens,
             f"{INDENT}}}.",
         ]
     )
@@ -142,8 +148,11 @@ def _generate_description_tokens(
             f"{2 * INDENT})\n",
         ]
 
-    description = description.replace("\n", "\\n").replace('"', '\\"')
-    return [f'<<"{description}">>\n']
+    return [f'<<"{_escape_binary_text(description)}">>\n']
+
+
+def _escape_binary_text(text: str) -> str:
+    return text.replace("\n", "\\n").replace('"', '\\"')
 
 
 def _generate_from_json_callback(od_error: OdError) -> str:

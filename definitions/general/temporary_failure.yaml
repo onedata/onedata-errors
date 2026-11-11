@@ -1,4 +1,5 @@
 id: temporaryFailure
+frozen: true
 description: >-
   The server has encountered a temporary failure, please try again later.
 http_code: 503

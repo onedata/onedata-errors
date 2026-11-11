@@ -1,4 +1,5 @@
 id: tokenRevoked
+frozen: true
 description: >-
   Provided token has been revoked by the token subject (creator).
 http_code: 400

@@ -1,4 +1,5 @@
 id: externalServiceOperationFailed
+frozen: true
 args:
   - name: serviceName
     type: Binary

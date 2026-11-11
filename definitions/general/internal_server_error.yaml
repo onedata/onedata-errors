@@ -1,4 +1,5 @@
 id: internalServerError
+frozen: true
 args:
   - name: reference
     type: Binary

@@ -59,6 +59,9 @@ class OdError(NamedTuple):
         from_json_impl: Custom from_json implementation (if provided)
         errno: Optional POSIX errno (if provided)
         to_errno_impl: Custom to_errno implementation (if provided)
+        error_class: Class of the error, which gives http_code and errno (if provided)
+        hint: What the client can do about the error, sent next to the description
+        frozen: Whether the id and the details keys are frozen for older services
     """
 
     name: str
@@ -72,6 +75,9 @@ class OdError(NamedTuple):
     from_json_impl: str | None
     errno: str | None
     to_errno_impl: str | None
+    error_class: str | None = None
+    hint: str | None = None
+    frozen: bool = False
 
     def get_id_macro(self) -> str:
         """Returns the macro name for error ID."""

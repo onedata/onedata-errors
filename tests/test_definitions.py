@@ -11,6 +11,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+import yaml
 
 from generators.erlang import gen_erl
 from generators.erlang.constants import HTTP_CODE_TO_MACRO
@@ -76,6 +77,86 @@ def test_description_placeholders_refer_to_args_or_macros(od_errors: list[OdErro
         if placeholders - known:
             unresolved[error.name] = placeholders - known
     assert not unresolved
+
+
+def test_frozen_errors_keep_their_id_and_details(od_errors: list[OdError]) -> None:
+    pattern = yaml.safe_load((REPO_ROOT / "tests" / "frozen_errors.yaml").read_text("utf-8"))
+    frozen = {e.id: sorted(arg.name for arg in e.args) for e in od_errors if e.frozen}
+
+    assert frozen == {id: sorted(keys) for id, keys in pattern.items()}
+
+
+def test_retired_ids_are_not_reused() -> None:
+    retired = yaml.safe_load((REPO_ROOT / "retired.yaml").read_text("utf-8"))
+    ids = {
+        yaml.safe_load(path.read_text("utf-8"))["id"]
+        for path in (REPO_ROOT / "definitions").rglob("*.yaml")
+    }
+
+    assert len(set(retired)) == len(retired)
+    assert not ids & set(retired)
+
+
+def test_class_gives_http_code_and_errno(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    module = _generate_module(
+        tmp_path, monkeypatch, "class: UNAVAILABLE\ndescription: Took too long.\n"
+    )
+
+    assert "?HTTP_503_SERVICE_UNAVAILABLE." in module
+    assert "{true, ?EAGAIN}." in module
+
+
+def test_override_replaces_default_of_class(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = _generate_module(
+        tmp_path,
+        monkeypatch,
+        "class: UNAVAILABLE\n"
+        "errno: ETIMEDOUT\n"
+        "reason: The client retries a write after ETIMEDOUT.\n"
+        "description: Took too long.\n",
+    )
+
+    assert "?HTTP_503_SERVICE_UNAVAILABLE." in module
+    assert "{true, ?ETIMEDOUT}." in module
+
+
+def test_hint_goes_to_json_next_to_description(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = _generate_module(
+        tmp_path,
+        monkeypatch,
+        'class: UNAVAILABLE\ndescription: Took too long.\nhint: Retry "later".\n',
+    )
+
+    assert '<<"description">> => <<"Took too long.">>,\n' in module
+    assert '<<"hint">> => <<"Retry \\"later\\".">>\n' in module
+
+
+@pytest.mark.parametrize(
+    ("definition", "message"),
+    [
+        ("class: NO_SUCH_CLASS\n", "Invalid class"),
+        ("class: UNAVAILABLE\nhttp_code: 503\n", "repeat the default"),
+        ("class: UNAVAILABLE\nerrno: EIO\n", "without a 'reason'"),
+        ("class: UNAVAILABLE\nreason: Because.\n", "explains no override"),
+        ("class: UNAVAILABLE\nhttp_code: |\n  to_http_code(_) -> 400.\n", "Erlang code"),
+        ("http_code: 400\nreason: Because.\n", "doesn't have"),
+        ("", "neither 'class' nor 'http_code'"),
+        ("class: UNAVAILABLE\nhint: Retry {operation}.\n", "no placeholders"),
+        ("class: UNAVAILABLE\nfrozen: yes please\n", "'frozen'"),
+    ],
+)
+def test_invalid_definition_is_refused(
+    definition: str, message: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_definition(tmp_path, "description: Took too long.\n" + definition)
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(ValueError, match=message):
+        load_error_definitions()
 
 
 def test_generator_emits_module_per_error(
@@ -153,3 +234,21 @@ def test_argument_error_names_the_definition(
 
     with pytest.raises(ValueError, match=r"NoSuchType.*took_too_long\.yaml"):
         load_error_definitions()
+
+
+def _write_definition(root: Path, definition: str) -> None:
+    definitions_dir = root / "definitions" / "general"
+    definitions_dir.mkdir(parents=True)
+    (definitions_dir / "took_too_long.yaml").write_text(
+        "id: tookTooLong\n" + definition, encoding="utf-8"
+    )
+
+
+def _generate_module(root: Path, monkeypatch: pytest.MonkeyPatch, definition: str) -> str:
+    _write_definition(root, definition)
+    monkeypatch.chdir(root)
+
+    gen_erl.main()
+
+    module = root / "generated" / "erlang" / "types" / "general" / "od_error_took_too_long.erl"
+    return module.read_text(encoding="utf-8")

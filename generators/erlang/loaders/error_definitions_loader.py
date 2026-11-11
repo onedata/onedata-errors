@@ -11,7 +11,12 @@ from typing import Any
 
 import yaml
 
-from ..constants import ERRNOS, ERROR_DEFINITION_FILE_EXTENSION, ERROR_DEFINITIONS_ROOT_DIR
+from ..constants import (
+    ERRNOS,
+    ERROR_CLASSES,
+    ERROR_DEFINITION_FILE_EXTENSION,
+    ERROR_DEFINITIONS_ROOT_DIR,
+)
 from ..error_args.loader import create_error_arg
 from ..error_definitions import MacroRef, OdError, OdErrorCtx, OdErrorGroup
 
@@ -55,31 +60,97 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
         # the argument alone doesn't say which definition it is in
         raise ValueError(f"{e} in {yaml_definition_path}") from e
 
+    error_class = yaml_data.get("class")
+    if error_class is not None and error_class not in ERROR_CLASSES:
+        raise ValueError(
+            f"Invalid class '{error_class}' in {yaml_definition_path}. "
+            f"Must be one of: {', '.join(ERROR_CLASSES)}"
+        )
+
     # TODO VFS-12637 - remove this case after removing deprecated errors
     if yaml_data.get("deprecated", False):
         return None
 
-    # Validate errno if present
-    errno = yaml_data.get("errno")
-    if errno is not None and errno not in ERRNOS:
-        raise ValueError(
-            f"Invalid errno '{errno}' in {yaml_definition_path}. "
-            f"Must be one of: {', '.join(ERRNOS)}"
-        )
+    http_code, errno = _resolve_http_code_and_errno(yaml_data, yaml_definition_path)
 
     return OdError(
         name=error_name,
         type=f"od_error_{error_name}",
         id=yaml_data["id"],
         description=yaml_data["description"],
-        http_code=yaml_data["http_code"],
+        http_code=http_code,
         args=args,
         ctx=_load_error_ctx(yaml_data),
         to_json_impl=yaml_data.get("x-erl-to_json"),
         from_json_impl=yaml_data.get("x-erl-from_json"),
         errno=errno,
         to_errno_impl=yaml_data.get("x-erl-to_errno"),
+        error_class=error_class,
+        hint=_load_hint(yaml_data, yaml_definition_path),
+        frozen=_load_frozen(yaml_data, yaml_definition_path),
     )
+
+
+def _resolve_http_code_and_errno(
+    yaml_data: dict[str, Any], path: str
+) -> tuple[str | int, str | None]:
+    http_code = yaml_data.get("http_code")
+    errno = yaml_data.get("errno")
+    reason = yaml_data.get("reason")
+    if errno is not None and errno not in ERRNOS:
+        raise ValueError(f"Invalid errno '{errno}' in {path}. Must be one of: {', '.join(ERRNOS)}")
+
+    error_class = yaml_data.get("class")
+    if error_class is None:
+        if reason is not None:
+            raise ValueError(f"'reason' in {path} explains an override of a class it doesn't have")
+        if http_code is None:
+            raise ValueError(f"{path} has neither 'class' nor 'http_code'")
+        return http_code, errno
+
+    if isinstance(http_code, str) or "x-erl-to_errno" in yaml_data:
+        raise ValueError(f"{path} has both 'class' and Erlang code for its HTTP code or errno")
+
+    default = ERROR_CLASSES[error_class]
+    repeated = [
+        key
+        for key, value, default_value in (
+            ("http_code", http_code, default.http_code),
+            ("errno", errno, default.errno),
+        )
+        if value == default_value
+    ]
+    if repeated:
+        raise ValueError(f"{', '.join(repeated)} in {path} repeat the default of {error_class}")
+
+    is_override = http_code is not None or errno is not None
+    if is_override and not reason:
+        raise ValueError(f"{path} overrides the default of {error_class} without a 'reason'")
+    if reason and not is_override:
+        raise ValueError(f"'reason' in {path} explains no override of 'http_code' or 'errno'")
+
+    return (
+        default.http_code if http_code is None else http_code,
+        default.errno if errno is None else errno,
+    )
+
+
+def _load_hint(yaml_data: dict[str, Any], path: str) -> str | None:
+    hint: str | None = yaml_data.get("hint")
+    if hint is None:
+        return None
+    if "x-erl-to_json" in yaml_data:
+        raise ValueError(f"'hint' in {path} needs the generated to_json/1, not 'x-erl-to_json'")
+    if "{" in hint or "}" in hint:
+        raise ValueError(f"'hint' in {path} is fixed text and takes no placeholders")
+    return hint
+
+
+def _load_frozen(yaml_data: dict[str, Any], path: str) -> bool:
+    frozen = yaml_data.get("frozen", False)
+    if not isinstance(frozen, bool):
+        raise ValueError(f"'frozen' in {path} must be true or false")
+    return frozen
 
 
 def _read_yaml_file(file_path: str) -> dict[str, Any]:

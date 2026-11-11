@@ -1,4 +1,5 @@
 id: badMessage
+frozen: true
 args:
   - name: message
     type: Binary

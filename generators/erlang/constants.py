@@ -7,7 +7,7 @@ __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import os
-from typing import Final
+from typing import Final, NamedTuple
 
 # Directory paths
 ERROR_DEFINITIONS_ROOT_DIR: Final[str] = "definitions"
@@ -43,6 +43,32 @@ HTTP_CODE_TO_MACRO: Final[dict[int, str]] = {
     500: "?HTTP_500_INTERNAL_SERVER_ERROR",
     501: "?HTTP_501_NOT_IMPLEMENTED",
     503: "?HTTP_503_SERVICE_UNAVAILABLE",
+}
+
+
+class ErrorClass(NamedTuple):
+    """The HTTP status code and the default POSIX error code of a class of errors."""
+
+    http_code: int
+    errno: str
+
+
+# Classes of errors by what the client is to do about them, named as gRPC's status
+# codes. An error of a class gets the class's HTTP status code and POSIX error code,
+# unless its definition overrides one of them with a reason.
+ERROR_CLASSES: Final[dict[str, ErrorClass]] = {
+    "INVALID_ARGUMENT": ErrorClass(400, "EINVAL"),
+    "FAILED_PRECONDITION": ErrorClass(409, "EPERM"),
+    "ABORTED": ErrorClass(409, "EAGAIN"),
+    "NOT_FOUND": ErrorClass(404, "ENOENT"),
+    "ALREADY_EXISTS": ErrorClass(409, "EEXIST"),
+    "UNAUTHENTICATED": ErrorClass(401, "EACCES"),
+    "PERMISSION_DENIED": ErrorClass(403, "EACCES"),
+    "RESOURCE_EXHAUSTED": ErrorClass(409, "ENOSPC"),
+    "UNAVAILABLE": ErrorClass(503, "EAGAIN"),
+    "UNIMPLEMENTED": ErrorClass(501, "ENOTSUP"),
+    "INTERNAL": ErrorClass(500, "EIO"),
+    "UNKNOWN": ErrorClass(500, "EIO"),
 }
 
 # POSIX error codes known to Onedata: a name for every error number of Linux, and the

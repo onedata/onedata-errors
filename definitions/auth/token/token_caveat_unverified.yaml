@@ -1,4 +1,5 @@
 id: tokenCaveatUnverified
+frozen: true
 args:
   - name: caveat
     type: UnverifiedCaveat
