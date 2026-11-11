@@ -7,7 +7,7 @@ __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import os
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -66,6 +66,9 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
             f"Invalid class '{error_class}' in {yaml_definition_path}. "
             f"Must be one of: {', '.join(ERROR_CLASSES)}"
         )
+    # Only an error whose HTTP code is computed by Erlang code from its arguments may lack a class
+    if error_class is None and not isinstance(yaml_data.get("http_code"), str):
+        raise ValueError(f"{yaml_definition_path} has no 'class'")
 
     # TODO VFS-12637 - remove this case after removing deprecated errors
     if yaml_data.get("deprecated", False):
@@ -104,9 +107,8 @@ def _resolve_http_code_and_errno(
     if error_class is None:
         if reason is not None:
             raise ValueError(f"'reason' in {path} explains an override of a class it doesn't have")
-        if http_code is None:
-            raise ValueError(f"{path} has neither 'class' nor 'http_code'")
-        return http_code, errno
+        # the loader lets an error without a class through only with Erlang code here
+        return cast(str, http_code), errno
 
     if isinstance(http_code, str) or "x-erl-to_errno" in yaml_data:
         raise ValueError(f"{path} has both 'class' and Erlang code for its HTTP code or errno")

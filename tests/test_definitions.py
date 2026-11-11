@@ -143,8 +143,9 @@ def test_hint_goes_to_json_next_to_description(
         ("class: UNAVAILABLE\nerrno: EIO\n", "without a 'reason'"),
         ("class: UNAVAILABLE\nreason: Because.\n", "explains no override"),
         ("class: UNAVAILABLE\nhttp_code: |\n  to_http_code(_) -> 400.\n", "Erlang code"),
-        ("http_code: 400\nreason: Because.\n", "doesn't have"),
-        ("", "neither 'class' nor 'http_code'"),
+        ("http_code: |\n  to_http_code(_) -> 400.\nreason: Because.\n", "doesn't have"),
+        ("", "has no 'class'"),
+        ("http_code: 400\n", "has no 'class'"),
         ("class: UNAVAILABLE\nhint: Retry {operation}.\n", "no placeholders"),
         ("class: UNAVAILABLE\nfrozen: yes please\n", "'frozen'"),
     ],
@@ -187,7 +188,7 @@ def test_tilde_in_description_is_escaped_in_format_string(
         "  - name: operation\n"
         "    type: Binary\n"
         "description: Took ~5 s for {operation}.\n"
-        "http_code: 400\n",
+        "class: UNAVAILABLE\n",
         encoding="utf-8",
     )
     monkeypatch.chdir(tmp_path)
@@ -227,7 +228,7 @@ def test_argument_error_names_the_definition(
         "  - name: operation\n"
         "    type: NoSuchType\n"
         "description: Took too long for {operation}.\n"
-        "http_code: 400\n",
+        "class: UNAVAILABLE\n",
         encoding="utf-8",
     )
     monkeypatch.chdir(tmp_path)
