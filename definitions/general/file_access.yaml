@@ -1,10 +1,9 @@
 id: fileAccess
+class: INTERNAL
 args:
   - name: path
     type: Path
   - name: errno
     type: Atom
 description: >-
-  Cannot access file "{path}": {errno}.
-http_code: 500
-errno: EIO
+  Could not access the file "{path}": {errno}.

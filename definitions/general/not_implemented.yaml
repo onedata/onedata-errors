@@ -1,5 +1,4 @@
 id: notImplemented
+class: UNIMPLEMENTED
 description: >-
   This operation is not implemented.
-http_code: 501
-errno: ENOSYS

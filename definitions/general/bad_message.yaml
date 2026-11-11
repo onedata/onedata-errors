@@ -1,9 +1,8 @@
 id: badMessage
 frozen: true
+class: INVALID_ARGUMENT
 args:
   - name: message
     type: Binary
 description: >-
-  Received a message that could not be understood by the server.
-http_code: 400
-errno: EINVAL
+  The server could not understand the received message.

@@ -1,12 +1,16 @@
 id: internalServerError
 frozen: true
+class: INTERNAL
 args:
   - name: reference
     type: Binary
     nullable: true
 description: >-
-  The server has encountered an error while processing this request.
-  If the problem persists, please contact the site's administrators,
-  citing the following reference: "{reference}".
-http_code: 500
+  The server encountered an unexpected error while processing the request
+  (reference "{reference}").
+hint: >-
+  If the problem persists, contact the site's administrators and cite the reference.
 errno: EAGAIN
+reason: >-
+  A crash in handling a Oneclient request gives EAGAIN too (fslogic_errors), and
+  Oneclient retries a read or a write after EAGAIN.
