@@ -166,6 +166,16 @@ def test_invalid_definition_is_refused(definition: str, message: str, tmp_path: 
         load_definitions(definitions_dir)
 
 
+def test_unknown_http_code_names_the_definition(tmp_path: Path) -> None:
+    definitions_dir = _write_definition(
+        tmp_path,
+        "class: UNAVAILABLE\nhttp_code: 422\nreason: Because.\ndescription: Took too long.\n",
+    )
+
+    with pytest.raises(ValueError, match=r"422.*took_too_long\.yaml"):
+        load_definitions(definitions_dir)
+
+
 def test_generator_emits_module_per_error(od_errors: list[OdError]) -> None:
     files = gen_erl.generate(str(REPO_ROOT / "definitions"), "test")
 

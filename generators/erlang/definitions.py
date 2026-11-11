@@ -11,7 +11,7 @@ from typing import Any, NamedTuple, cast
 
 import yaml
 
-from .constants import ERRNOS, ERROR_CLASSES, ERROR_DEFINITION_FILE_EXTENSION
+from .constants import ERRNOS, ERROR_CLASSES, ERROR_DEFINITION_FILE_EXTENSION, HTTP_CODE_TO_MACRO
 from .error_args.base import ErrorArgType
 from .error_args.loader import create_error_arg
 
@@ -209,6 +209,11 @@ def _resolve_http_code_and_errno(
 
     if isinstance(http_code, str) or "x-erl-to_errno" in yaml_data:
         raise ValueError(f"{path} has both 'class' and Erlang code for its HTTP code or errno")
+    if http_code is not None and http_code not in HTTP_CODE_TO_MACRO:
+        raise ValueError(
+            f"Unknown HTTP code {http_code} in {path}. "
+            f"Must be one of: {', '.join(map(str, HTTP_CODE_TO_MACRO))}"
+        )
 
     default = ERROR_CLASSES[error_class]
     repeated = [
