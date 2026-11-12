@@ -370,6 +370,14 @@ def test_version_is_unknown_without_git(tmp_path: Path, monkeypatch: pytest.Monk
     assert gen_erl.read_version() == "unknown"
 
 
+@pytest.mark.parametrize("subdir", ["missing", "empty"])
+def test_directory_without_definitions_is_refused(subdir: str, tmp_path: Path) -> None:
+    (tmp_path / "empty").mkdir()
+
+    with pytest.raises(ValueError, match=f"No error definitions in .*{subdir}"):
+        gen_erl.generate(str(tmp_path / subdir), "test")
+
+
 def test_file_that_is_not_yaml_stops_the_loader(tmp_path: Path) -> None:
     definitions_dir = tmp_path / "definitions" / "general"
     definitions_dir.mkdir(parents=True)

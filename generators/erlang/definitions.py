@@ -174,6 +174,9 @@ def load_definitions(root_dir: str) -> list[OdErrorGroup]:
         for parent_dir_path, _, file_names in os.walk(root_dir)
         if file_names
     ]
+    # os.walk yields nothing for a missing directory, and the headers need an error
+    if not any(group.errors for group in error_groups):
+        raise ValueError(f"No error definitions in {root_dir}")
     return sorted(error_groups, key=lambda x: x.name)
 
 
