@@ -454,6 +454,17 @@ def test_argument_whose_erlang_variable_clashes_is_refused(
         gen_erl.generate(definitions_dir, "test")
 
 
+def test_error_named_after_another_ones_attribute_macro_is_refused(tmp_path: Path) -> None:
+    definitions_dir = _write_definition(tmp_path, "class: UNAVAILABLE\ndescription: Took long.\n")
+    (tmp_path / "definitions" / "general" / "took_too_long_type.yaml").write_text(
+        "id: tookTooLongType\nclass: UNAVAILABLE\ndescription: Not a type.\n", encoding="utf-8"
+    )
+
+    load_definitions(definitions_dir)
+    with pytest.raises(ValueError, match=r"took_too_long_type\.yaml gives .*of took_too_long"):
+        gen_erl.generate(definitions_dir, "test")
+
+
 @pytest.mark.parametrize("subdir", ["missing", "empty"])
 def test_directory_without_definitions_is_refused(subdir: str, tmp_path: Path) -> None:
     (tmp_path / "empty").mkdir()

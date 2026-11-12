@@ -6,18 +6,39 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
+from typing import Final
+
 from .constants import HORIZONTAL_COMMENT_LINE, INDENT
 from .definitions import OdError, OdErrorGroup
 from .render import fill_template
 
+# the suffixes of an error's attribute macros, ?ERR_<NAME>_ID and ?ERR_<NAME>_TYPE
+ATTR_MACRO_SUFFIXES: Final = ("_id", "_type")
+
 
 def error_attrs_hrl(error_groups: list[OdErrorGroup]) -> str:
     """Return error_attrs.hrl: the id and type macros of every error, and the id to type map."""
+    _check_macro_names(error_groups)
     macros = _generate_error_attrs_id_and_type_macros(error_groups)
     id_to_type_mapping = _build_error_attrs_id_to_type_mapping(error_groups)
     return fill_template(
         "error_attrs.hrl.template", macros=macros, id_to_type_mapping=id_to_type_mapping
     )
+
+
+def _check_macro_names(error_groups: list[OdErrorGroup]) -> None:
+    # an error named <other>_id or <other>_type gets the name of the other's attribute macro;
+    # Erlang tells them apart only by the number of arguments, if at all
+    names = {od_error.name for group in error_groups for od_error in group.errors}
+    for group in error_groups:
+        for od_error in group.errors:
+            for suffix in ATTR_MACRO_SUFFIXES:
+                other = od_error.name[: -len(suffix)]
+                if od_error.name.endswith(suffix) and other in names:
+                    raise ValueError(
+                        f"The name of {od_error.path} gives the macro "
+                        f"?ERR_{od_error.name.upper()}, the attribute macro of {other}"
+                    )
 
 
 def errors_hrl(error_groups: list[OdErrorGroup]) -> str:
