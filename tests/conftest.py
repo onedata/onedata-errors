@@ -13,5 +13,5 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--update-golden",
         action="store_true",
-        help="write the generated modules of tests/golden/definitions as the expected ones",
+        help="write the files generated of tests/golden/definitions as the expected ones",
     )
