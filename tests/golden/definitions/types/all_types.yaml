@@ -17,6 +17,8 @@ args:
     type: Binary
   - name: dnsServer
     type: DnsServer
+  - name: errno
+    type: Errno
   - name: griEntityType
     type: GriEntityType
   - name: integer
@@ -42,4 +44,4 @@ args:
   - name: unverifiedCaveat
     type: UnverifiedCaveat
 description: >-
-  Every type: {aaiService}, {aaiSubject}, {atmDataType}, {atmStoreType}, {atmTaskArgumentValueBuilderType}, {atom}, {binary}, {dnsServer}, {griEntityType}, {integer}, {inviteTokenType}, {json}, {metricConfig}, {onedataError}, {path}, {providerSupportStage}, {storageSupportStage}, {tokenType}, {tscLayout}, {unverifiedCaveat}.
+  Every type: {aaiService}, {aaiSubject}, {atmDataType}, {atmStoreType}, {atmTaskArgumentValueBuilderType}, {atom}, {binary}, {dnsServer}, {errno}, {griEntityType}, {integer}, {inviteTokenType}, {json}, {metricConfig}, {onedataError}, {path}, {providerSupportStage}, {storageSupportStage}, {tokenType}, {tscLayout}, {unverifiedCaveat}.

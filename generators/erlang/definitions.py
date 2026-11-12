@@ -54,6 +54,7 @@ NAMED_TYPES: Final = frozenset(
         "Atom",
         "Binary",
         "DnsServer",
+        "Errno",
         "GriEntityType",
         "Integer",
         "InviteTokenType",

@@ -126,6 +126,17 @@ end""",
         to_print="{json}",
     ),
     # GRI: Graph Resource Identifier
+    # only an errno of errors:posix_codes/0 is encoded; any other value raises
+    "Errno": ArgType(
+        fmt_control_sequence="~ts",
+        to_json="""case errors:is_posix_code({value}) of
+    true -> erlang:atom_to_binary({value}, utf8)
+end""",
+        from_json="""case errors:is_posix_code(erlang:binary_to_existing_atom({json}, utf8)) of
+    true -> erlang:binary_to_existing_atom({json}, utf8)
+end""",
+        to_print="{json}",
+    ),
     "GriEntityType": ArgType(
         fmt_control_sequence="~ts",
         to_json="gri:serialize_type({value})",

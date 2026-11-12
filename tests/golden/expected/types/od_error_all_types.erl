@@ -32,7 +32,7 @@
 
 
 -spec to_json(t()) -> json_utils:json_map().
-to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat)) ->
+to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat)) ->
     AaiServiceJson = aai:service_to_json(AaiService),
     AaiServicePrint = aai:service_to_printable(AaiService),
     AaiSubjectJson = aai:subject_to_json(AaiSubject),
@@ -44,6 +44,9 @@ to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreTy
     DnsServerJson = case DnsServer of
         default -> <<"system defaults">>;
         _ -> element(2, {ok, _} = ip_utils:to_binary(DnsServer))
+    end,
+    ErrnoJson = case errors:is_posix_code(Errno) of
+        true -> erlang:atom_to_binary(Errno, utf8)
     end,
     GriEntityTypeJson = gri:serialize_type(GriEntityType),
     InviteTokenTypeJson = token_type:invite_type_to_str(InviteTokenType),
@@ -75,6 +78,7 @@ to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreTy
             <<"atom">> => AtomJson,
             <<"binary">> => Binary,
             <<"dnsServer">> => DnsServerJson,
+            <<"errno">> => ErrnoJson,
             <<"griEntityType">> => GriEntityTypeJson,
             <<"integer">> => Integer,
             <<"inviteTokenType">> => InviteTokenTypeJson,
@@ -89,8 +93,8 @@ to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreTy
             <<"unverifiedCaveat">> => UnverifiedCaveatJson
         },
         <<"description">> => od_error:format_description(
-            "Every type: ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~B, ~ts, ~ts, ~ts, ~ts, ~ts, ~w, ~w, ~ts, ~ts, ~ts.",
-            [AaiServicePrint, AaiSubjectPrint, AtmDataTypeJson, AtmStoreTypeJson, AtmTaskArgumentValueBuilderTypeJson, AtomJson, Binary, DnsServerJson, GriEntityTypeJson, Integer, InviteTokenType, JsonPrint, MetricConfigPrint, OnedataErrorPrint, PathJson, ProviderSupportStage, StorageSupportStage, TokenTypePrint, TscLayoutPrint, UnverifiedCaveatPrint]
+            "Every type: ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~B, ~ts, ~ts, ~ts, ~ts, ~ts, ~w, ~w, ~ts, ~ts, ~ts.",
+            [AaiServicePrint, AaiSubjectPrint, AtmDataTypeJson, AtmStoreTypeJson, AtmTaskArgumentValueBuilderTypeJson, AtomJson, Binary, DnsServerJson, ErrnoJson, GriEntityTypeJson, Integer, InviteTokenType, JsonPrint, MetricConfigPrint, OnedataErrorPrint, PathJson, ProviderSupportStage, StorageSupportStage, TokenTypePrint, TscLayoutPrint, UnverifiedCaveatPrint]
         )
     }.
 
@@ -120,6 +124,10 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_ALL_TYPES_ID}) ->
         <<"system defaults">> -> default;
         _ -> element(2, {ok, _} = ip_utils:to_ip4_address(DnsServerJson))
     end,
+    ErrnoJson = maps:get(<<"errno">>, DetailsJson),
+    Errno = case errors:is_posix_code(erlang:binary_to_existing_atom(ErrnoJson, utf8)) of
+        true -> erlang:binary_to_existing_atom(ErrnoJson, utf8)
+    end,
     GriEntityTypeJson = maps:get(<<"griEntityType">>, DetailsJson),
     GriEntityType = gri:deserialize_type(GriEntityTypeJson),
     Integer = maps:get(<<"integer">>, DetailsJson),
@@ -141,7 +149,7 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_ALL_TYPES_ID}) ->
     UnverifiedCaveatJson = maps:get(<<"unverifiedCaveat">>, DetailsJson),
     UnverifiedCaveat = caveats:from_json(UnverifiedCaveatJson),
 
-    ?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat).
+    ?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat).
 
 
 -spec to_http_code(t()) -> ?HTTP_400_BAD_REQUEST.

@@ -1,7 +1,7 @@
 id: posix
 args:
   - name: errno
-    type: Atom
+    type: Errno
 description: >-
   The operation failed with the POSIX error "{errno}".
 http_code: |
