@@ -74,9 +74,13 @@ the extension `.yaml`, for example
 `definitions/` that isn't a `.yaml` file.
 
 The file name becomes the name of the error's macro (`?ERR_<NAME>`) and of its
-module (`od_error_<name>`), so it has to be unique across the categories. The
-`id` is separate: use the file name converted to camelCase, as most definitions
-do, though nothing enforces it.
+module (`od_error_<name>`), so it has to be unique across the categories. Each
+error also has the macros `?ERR_<NAME>_ID` and `?ERR_<NAME>_TYPE`, so the
+generator refuses a file named after another error's file with `_id` or
+`_type` added: next to `bad_value_token.yaml`, `bad_value_token_type.yaml`
+would make the macro `?ERR_BAD_VALUE_TOKEN_TYPE`, which `badValueToken`
+already has. The `id` is separate: use the file name converted to camelCase,
+as most definitions do, though nothing enforces it.
 
 You may add a category, and move a definition to another one. Each category
 is also an Erlang type, such as `od_error:auth_error()`, which the services
@@ -152,7 +156,7 @@ reading a log; see the
   description ends with a full stop. A description that ends with a
   placeholder may leave it out: the generated code adds it, as it does for
   `unauthorized` above.
-- **Values only from the arguments** — as `{argumentName}`; `make check`
+- **Values only from the arguments** — as `{argumentName}`; the generator
   checks that each one is an argument or a macro of `x-erl-headers`.
 - **A name in double quotes, with its kind** — `space "{spaceId}"`, not
   `"{spaceId}"` alone.
@@ -205,6 +209,11 @@ promises a client between versions. What that takes here:
   when the older services have it `nullable`. A `frozen` error changes
   neither: a test compares `tests/frozen_errors.yaml` with the definitions
   marked `frozen: true`.
+- **A value may be added to an `Enum`**, and a service whose definition of
+  the argument has the `Enum` without that value reads an error with it as
+  unrecognized. A value is removed or renamed only in a release that breaks
+  compatibility with the older ones; see the reference's
+  [Stability](docs/reference.md#stability).
 - **A new argument of a type printed as a number or a term stays out of the
   description.** It has to be `nullable`, and the generator refuses an
   argument of such a type in a description, unless the error builds its JSON
@@ -397,13 +406,18 @@ that it stamps.
 ### Adding an argument type
 
 An argument's `type` says how the generated code encodes its value to JSON,
-decodes it from JSON, and prints it in the description. The Erlang
-generator's types are the entries of `ARG_TYPES` in
-`generators/erlang/arg_types.py`. To add one:
+decodes it from JSON, and prints it in the description. A list or an enum
+needs no type of its own: a definition writes `{List: <type>}` or
+`{Enum: [<value>, …]}`; see the
+[reference](docs/reference.md#argument-types). A named type is in two places:
+`NAMED_TYPES` in `generators/erlang/definitions.py`, the names that the
+format knows, and `ARG_TYPES` in `generators/erlang/arg_types.py`, the Erlang
+code of each. To add one:
 
-1. Add an entry to `ARG_TYPES`: the name of the type, as the definitions
-   write it, and an `ArgType` that sets the [attributes](#type-attributes) in
-   which the type differs from the defaults.
+1. Add its name to `NAMED_TYPES`, and an entry to `ARG_TYPES`: the name, and
+   an `ArgType` that sets the [attributes](#type-attributes) in which the type
+   differs from the defaults. A test checks that `NAMED_TYPES` and
+   `ARG_TYPES` have the same names.
 
    ```python
    "MyType": ArgType(
@@ -421,12 +435,13 @@ generator's types are the entries of `ARG_TYPES` in
    `uv run pytest tests/test_golden.py --update-golden`. The diff of
    `tests/golden/expected/types/od_error_all_types.erl` shows the code that
    the type generates; `errors.hrl` changes with it. A test checks that
-   `all_types.yaml` has an argument of every type.
+   `all_types.yaml` has an argument of every named type.
 3. Add the type to the reference's table of
    [argument types](docs/reference.md#argument-types), with its JSON form.
    When its `fmt_control_sequence` isn't `~ts`, add it also to the types
    printed as a number or a term in the [rules](docs/reference.md#a-definition)
-   that the generator checks.
+   that the generator checks; when [a list can hold it](#lists-of-the-type),
+   add it to the types of `List` in the table.
 4. Run the checks of [Changing the Erlang
    generator](#changing-the-erlang-generator).
 5. Commit, and [submit the change](#submitting-a-change); the team then
@@ -443,26 +458,46 @@ An `ArgType` sets what differs from these defaults:
 | `from_json` | the value, from its JSON form | `{json}` | `{json}`, the JSON form as it is |
 | `to_print` | what the description prints | `{value}` or `{json}` | `{value}`, the value as it is |
 
-The type of a `nullable` argument that the description prints needs `~ts` as its
-`fmt_control_sequence`: the generator refuses any other there.
+`TokenType` sets all four attributes.
 
-The last three are Erlang expressions, in which `{value}` stands for the
-variable that holds the value, and `{json}` for the one that holds its JSON
-form. An expression:
+The type of a `nullable` argument that the description prints needs `~ts` as
+its `fmt_control_sequence`: the generator refuses any other there.
 
-- **Uses its placeholder and no other `{name}`** — a test refuses any other,
-  which the generator would leave in the Erlang as it is. The test counts
-  every word in braces, so a tuple of one atom takes spaces: `{ error }`.
+The last three attributes are Erlang expressions, in which `{value}` stands
+for the variable that holds the value, and `{json}` for the one that holds its
+JSON form. An expression:
+
+- **Uses its placeholder and no other `{name}`** — `ArgType` refuses, when
+  it's built, an expression without its placeholder or with any other, which
+  the generator would leave in the Erlang as it is. The check counts every
+  word in braces, so a tuple of one atom takes spaces: `{ error }`.
 - **Writes Erlang braces as they are** — as in `{ok, _}`.
-- **May span several lines** — each indented relative to the first, as in
-  `DnsServers`.
+- **May span several lines** — the lines after the first keep their
+  indentation relative to it.
+- **Binds no variable** — a second argument of the type in the same error
+  would bind it again in the same function, where Erlang reads the second
+  binding as a match or refuses it. Match with `_`, and use the placeholder
+  again.
 - **Generates no code when it's only its placeholder** — the module then uses
   the variable itself, with no line of its own: `to_print="{json}"` prints the
   JSON form as it is.
 
-A list type prints its JSON form as comma-separated values:
-`to_print="od_error:format_csv({json})"`. `TokenType` is a type that sets all
-four attributes.
+`DnsServer`'s `to_json` spans several lines and binds no variable:
+
+```python
+to_json="""case {value} of
+    default -> <<"system defaults">>;
+    _ -> element(2, {ok, _} = ip_utils:to_binary({value}))
+end""",
+```
+
+#### Lists of the type
+
+A list of the type, `{List: MyType}`, needs no entry of its own: it applies the
+type's expressions to each element, and prints the elements' JSON forms,
+comma-separated. So a list takes only a type whose `fmt_control_sequence` is
+`~ts`, and whose `to_print` is `{json}`, or `{value}` with `to_json` at its
+default; the generator refuses any other.
 
 ## Docs
 
@@ -533,6 +568,11 @@ what the generated Erlang code knows about the codes: the macros of `errno.hrl`
 macros only), the type `od_error:errno()`, `errors:is_posix_code/1`, and
 `errors:posix_codes/0`. The generator also validates the `errno` field of a
 definition against it.
+
+An argument of the type `Errno`, such as `posix`'s, encodes and decodes only
+the codes that `errors:is_posix_code/1` accepts. So a service of 26.0 or newer
+whose `ERRNOS` lacks a new code reads a `posix` error with it as unrecognized;
+see the reference's [Stability](docs/reference.md#stability).
 
 Beyond this repository, a new code has to reach each place below by hand. On
 its way from a storage helper to Oneclient it passes the NIF,

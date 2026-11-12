@@ -15,8 +15,8 @@ source_modules:
   - onedata-errors/generators/erlang/templates
   - ctool/scripts/generate_errors.sh
 source_commits:
-  onedata-errors: d42d587
-  ctool: cc431355
+  onedata-errors: 861645e
+  ctool: d5abc9f0
 ---
 
 # The Erlang generator
@@ -24,7 +24,7 @@ source_commits:
 The generator is a function from the definitions to text:
 `generate(definitions_dir, version)` loads and checks every definition, and
 returns each generated file as a path and its content. Nothing is written
-until all of it is built, so a definition that the loader refuses leaves the
+until all of it is built, so a definition that the generator refuses leaves the
 previous output as it was. `make erlang` writes the result to
 `generated/erlang/`, and ctool's build copies it into ctool, where the
 services' code uses it.
@@ -91,30 +91,41 @@ flowchart TD
 ## Loading and checking
 
 <sub>source:
-`onedata-errors/generators/erlang/definitions.py#load_definitions`</sub>
+`onedata-errors/generators/erlang/definitions.py#load_definitions`,
+`onedata-errors/generators/erlang/arg_types.py#resolve`,
+`onedata-errors/generators/erlang/error_module.py#_error_module`,
+`#_check_erlang_vars`, `#_check_printed_nullable_args`,
+`onedata-errors/generators/erlang/headers.py#_check_macro_names`</sub>
 
 `load_definitions` reads `definitions/` into error groups, one per category
-directory, each holding an `OdError` per definition with its `ErrorArg`s. The
-checks that refuse a definition, listed in the
-[reference](../reference.md#a-definition), are all here. A refused definition
-stops `make erlang` with a Python traceback, whose last line names the check
-and the definition's file, such as:
+directory, each holding an `OdError` per definition with its `ErrorArg`s. An
+argument's type is a `TypeRef`, the type as the definition names it; see
+[Argument types and their code](#argument-types-and-their-code). The loader
+checks every rule of the [reference](../reference.md#a-definition) but four,
+and also refuses a `definitions/` without a definition. The builders check
+those four, which are limits of the Erlang code, each where it arises, and one
+check of their own, the last row:
+
+| Check | Function |
+|---|---|
+| a list of a type that the Erlang code can't print | `resolve`, called by `_error_module` |
+| two variables of one name, from the arguments' names and the generated code's own | `_check_erlang_vars` |
+| a `nullable` argument in the description whose type isn't printed with `~ts`; see [below](#argument-types-and-their-code) | `_check_printed_nullable_args` |
+| an error's macro that is another error's `?ERR_<NAME>_ID` or `?ERR_<NAME>_TYPE` | `_check_macro_names` |
+| a type without Erlang code, which a test keeps from happening | `resolve` |
+
+A refused definition stops `make erlang` with a Python traceback, whose last
+line names the check and the definition's file, such as:
 
 ```text
 ValueError: Invalid class 'NO_SUCH_CLASS' in definitions/general/service_unavailable.yaml. Must be one of: …
 ```
 
-A missing required key ends the traceback with the key alone, such as
-`KeyError: 'id'`, without the file. So does a placeholder of the description
-that is neither an argument nor a macro, such as a misspelled `authError` in
-`KeyError: 'authErorr'`, which the loader lets through and the error module's
-builder stops on; the tests of `make check` catch it first, but ctool's build
-runs no tests.
-
 ## Files and templates
 
 <sub>source: `onedata-errors/generators/erlang/gen_erl.py#generate`,
-`onedata-errors/generators/erlang/render.py#fill_template`</sub>
+`onedata-errors/generators/erlang/render.py#fill_template`, `#escape_text`,
+`#binary_literal`, `#substitute`</sub>
 
 | Output | Built by | Holds |
 |---|---|---|
@@ -134,6 +145,17 @@ the generator with `ValueError: Template <file> has no {<name>}`, and a
 placeholder that the builder doesn't give stops it with `ValueError: Template
 <file> has {<name>}, which nothing fills`.
 
+A definition's texts, the description, the hint, and `print_if_null`, go into
+Erlang literals through `escape_text`, which escapes backslashes, quotes, and
+newlines, and `binary_literal`, which adds `/utf8` to a binary of text beyond
+ASCII: without it, a binary literal keeps only the low byte of each
+character. A description with placeholders becomes the format string of
+`od_error:format_description/2` in a pass of its own, before any template
+takes it: `substitute` replaces each `{name}` with the control sequence of its
+argument or macro, and leaves other braces as text. The template's placeholder
+rule never sees a definition's text, since `fill_template` doesn't search a
+value that it puts in.
+
 `version` is the first eight characters of the repository's commit, from
 `git rev-parse HEAD`, or `unknown` when git can't give the commit: without git,
 or when git can't reach the repository's `.git`, as in a container that mounts
@@ -142,15 +164,36 @@ error that the service raises reports it as `onedataErrorsRevision`.
 
 ## Argument types and their code
 
-<sub>source: `onedata-errors/generators/erlang/arg_types.py#ARG_TYPES`,
+<sub>source: `onedata-errors/generators/erlang/definitions.py#parse_type`,
+`onedata-errors/generators/erlang/arg_types.py#ARG_TYPES`, `#resolve`,
 `onedata-errors/generators/erlang/args_code.py#encode_arg`</sub>
 
-A type is a row of `ARG_TYPES`: a format control sequence and three Erlang
+The loader reads an argument's `type` into a `TypeRef`, which holds the type's
+name and its parameter: a name of `NAMED_TYPES`, the types that the format
+knows, or `List` with the `TypeRef` of its elements, or `Enum` with its values.
+A `TypeRef` names no Erlang, so that a generator for another language can read
+the types as the definitions name them. `resolve` in `arg_types.py` turns a
+`TypeRef` into an `ArgType`: a format control sequence and three Erlang
 expressions, whose rules are in CONTRIBUTING's [Type
-attributes](../../CONTRIBUTING.md#type-attributes). `args_code.py` turns an
-argument into the lines of the error module's `to_json/1` and `from_json/1`: it
-puts the argument's variables in the expressions' placeholders, and gives an
-expression that is only its placeholder no line of its own.
+attributes](../../CONTRIBUTING.md#type-attributes). A named type is a row of
+`ARG_TYPES`, which a test keeps to the names of `NAMED_TYPES`. The other two
+are built:
+
+- **`List`** — the element's expressions, applied by `lists:map`: as
+  `fun automation:store_type_to_json/1` when an expression is a single call on
+  its placeholder, and otherwise in a `fun(Element) -> … end`; an expression
+  that is only its placeholder gives the list no code. The description
+  prints the elements' JSON forms with `od_error:format_csv/1`, so `resolve`
+  refuses an element type that prints anything else, or prints with anything
+  but `~ts`; a list of lists is refused too.
+- **`Enum`** — a `case` with a clause per value, from the atom to the binary
+  and back, so that encoding or decoding any other value raises. A value that
+  Erlang reads as a keyword, such as `end`, is quoted as an atom: `'end'`.
+
+`args_code.py` turns an argument into the lines of the error module's
+`to_json/1` and `from_json/1`: it puts the argument's variables in the
+expressions' placeholders, and gives an expression that is only its placeholder
+no line of its own.
 
 A `nullable` argument is `undefined` in Erlang and `null` in JSON, and its code
 takes one of two forms. When the description doesn't print the argument, or
@@ -178,7 +221,7 @@ end,
 
 The description prints the null with the type's `fmt_control_sequence`, so a
 type printed with anything but `~ts` would print `print_if_null` as bytes, or
-fail; the loader refuses such an argument in the description.
+fail; the error module's builder refuses such an argument in the description.
 
 ## Erlang-specific keys
 
@@ -199,7 +242,7 @@ error's module, or adds to it:
 | `http_code` as Erlang code | `to_http_code/1`, as written; a number gives a clause that returns the number's macro |
 | `x-erl-to_errno` | `to_errno/1`, as written; without it, `to_errno/1` returns `{true, ?ERRNO}` for the error's errno, its class's or its override, and `false` for an error with none |
 | `x-erl-headers` | `include` gives an `-include` line per header; each alias of `macros` in the description prints the macro, with its `fmt_control_sequence`, `~ts` by default |
-| `deprecated` | none: the definition is dropped after the checks of its `x-erl-to_json`, `x-erl-from_json`, and `x-erl-to_errno`, each argument, and its class; the other rules aren't checked for it |
+| `deprecated` | none: the definition is dropped after the checks of its keys, each argument, its class, and its `x-erl-to_json`, `x-erl-from_json`, `x-erl-to_errno`, and `x-erl-headers`; the other rules aren't checked for it |
 
 The four `deprecated` errors are written by hand: their macros, such as
 `?ERROR_NOT_FOUND`, and their cases in `errors.erl` are in the templates, and
@@ -222,10 +265,10 @@ generated files in git. Its build runs `generate_errors.sh`, which:
 4. Copies the modules to `src/errors/`, replacing `types/` whole.
 5. Writes the submodule's full commit to `.errors_generated_from`.
 
-When `make erlang` fails, as on a definition that the loader refuses, the script
-prints `Error: make erlang failed with code`, followed by the exit code, and
-stops: it copies nothing and records no commit in `.errors_generated_from`, so
-ctool keeps the files of the last generation, and the next build tries again.
+When `make erlang` fails, as on a definition that the generator refuses, the
+script prints `Error: make erlang failed with code`, followed by the exit code,
+and stops: it copies nothing and records no commit in `.errors_generated_from`,
+so ctool keeps the files of the last generation, and the next build tries again.
 
 ## Tests
 
@@ -236,11 +279,20 @@ The golden test, which the [checks in
 CONTRIBUTING](../../CONTRIBUTING.md#changing-the-erlang-generator) run, compares
 with `tests/golden/expected/` every file generated from
 `tests/golden/definitions/`: the error modules and the files that all errors
-share. In the definitions, `types/all_types.yaml` holds an argument of every
-type. The definitions under `variants/` cover the ways in which an
-argument's code can differ: its JSON form is the value as it is, or computed;
-and the description doesn't print it, prints the value, prints the JSON form, or
-prints what a computation gives.
+share. The definitions are in groups, each covering a part of the generator:
+
+| Group | Covers |
+|---|---|
+| `types/` | an argument of every named type, in `all_types.yaml`; a test checks that it lacks none |
+| `variants/` | the ways in which an argument's code can differ, below |
+| `lists/` | `List` of a type without code, of a type whose code is a call, of one whose code needs a `fun`, and a `nullable` list |
+| `enums/` | `Enum` with values that are Erlang keywords, a `nullable` `Enum`, and a list of an enum |
+| `hooks/` | the Erlang-specific keys: `x-erl-to_json`, `x-erl-from_json`, `x-erl-to_errno`, `http_code` as Erlang code, and `x-erl-headers` with a header file and a macro printed with `~B` |
+| `texts/` | backslashes, quotes, and characters beyond ASCII, in a description with placeholders and one without, a hint, and `print_if_null` |
+
+An argument's code can differ in its JSON form, the value as it is or
+computed, and in what the description prints: nothing, the value, the JSON
+form, or what a computation gives. The variants cover the combinations:
 
 | The argument | Its definitions | Combinations |
 |---|---|---|
@@ -248,6 +300,8 @@ prints what a computation gives.
 | `nullable` | `nullable.yaml`, `nullable_json.yaml` | all eight |
 | with `print_if_null` | `print_if_null.yaml` | the six that print it |
 
-No real type has its JSON form as it is and prints that form, so the test adds
-a type of its own for that combination, `FixtureJsonPrinted`. The real
-definitions are checked by `tests/test_definitions.py`.
+The variants use types of the test's own, `FIXTURE_TYPES` in
+`tests/test_golden.py`, one for each way of encoding and printing, so that a
+change to a real type changes no variant's expected module.
+
+The real definitions are checked by `tests/test_definitions.py`.

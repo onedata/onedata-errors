@@ -33,7 +33,7 @@ response, with the HTTP status code 503 that its class gives it:
   "description": "The service required for this operation is currently unavailable (offline, unreachable, or disrupted).",
   "hint": "Retry the request later.",
   "ctx": {
-    "timestamp": 1794407955886,
+    "timestamp": "2026-11-11T14:39:15.886Z",
     "serviceReleaseVersion": "…",
     "serviceId": "…",
     "serviceDomain": "…",

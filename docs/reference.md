@@ -8,6 +8,7 @@ source_modules:
   - onedata-errors/generators/erlang/arg_types.py
   - onedata-errors/generators/erlang/args_code.py
   - onedata-errors/generators/erlang/error_module.py
+  - onedata-errors/generators/erlang/render.py
   - onedata-errors/generators/erlang/templates
   - ctool/src/auth/aai.erl
   - ctool/src/auth/token_type.erl
@@ -20,8 +21,8 @@ source_modules:
   - ctool/src/automation/workflow_schema/atm_task_argument_value_builder.erl
   - ctool/src/utils/ip_utils.erl
 source_commits:
-  onedata-errors: d42d587
-  ctool: cc431355
+  onedata-errors: 861645e
+  ctool: d5abc9f0
 ---
 
 # Error definitions
@@ -119,7 +120,7 @@ no definition may use again; see [Stability](#stability).
 | `reason` | with `http_code` or `errno` | why the error's code differs from its class's | not in the JSON |
 | `frozen` | — | `true` for an error that services match in their code; see [Stability](#stability) | not in the JSON |
 | `deprecated` | — | `true` for four errors of an older form: `alreadyExists`, `notFound`, `notSupported`, and `timeout`. Their JSON holds only `id` and `description`; see [Errors partly written in Erlang](#errors-partly-written-in-erlang) | not in the JSON |
-| `x-erl-…` | — | keys that only the Erlang generator reads; see [Errors partly written in Erlang](#errors-partly-written-in-erlang) | not in the JSON |
+| `x-erl-…` | — | four keys that only the Erlang generator reads; see [Errors partly written in Erlang](#errors-partly-written-in-erlang) | not in the JSON |
 
 `errno` is a name from `ERRNOS` in `generators/erlang/constants.py`: one for
 every error number of
@@ -131,27 +132,48 @@ its own: an error carries the name that it was given, and the definitions use
 `HTTP_CODE_TO_MACRO` in the same file.
 
 Every definition in the repository but the four `deprecated` ones keeps the
-rules below. The items marked *(Erlang)* come from the Erlang generator rather
-than from the format. The generator refuses a definition that:
+rules below. The Erlang generator refuses a definition that breaks a rule of
+the format, one that:
 
 - lacks `id` or `description`, or has an argument without `name` or `type`;
-- has an unknown `class`, `errno`, or argument type, or an `http_code` that has
-  no macro *(Erlang)*;
-- has no `class`, unless its `http_code` is Erlang code, or has a `class` next
-  to an `http_code` that is Erlang code, or next to `x-erl-to_errno`
-  *(Erlang)*;
-- has an `x-erl-to_json`, `x-erl-from_json`, or `x-erl-to_errno` that holds no
-  Erlang code *(Erlang)*;
+- isn't a map, or has `args` that isn't a list, or an `id`, a
+  `print_if_null`, or a `description` other than `null` that isn't text;
+- has a key that the tables on this page don't name, in the definition or in
+  an argument;
+- has an argument whose `name` isn't camelCase, or two arguments of one name;
+- has a placeholder in the description that names neither an argument nor a
+  macro of `x-erl-headers`;
+- has an unknown `class` or `errno`, or an argument type written otherwise
+  than in [Argument types](#argument-types);
 - overrides a code without a `reason`, has a `reason` without an override, or
   overrides a code with the class's own;
-- has a `hint` with a brace, as in a `{placeholder}`, or a `hint` next to
-  `x-erl-to_json` *(Erlang)*;
-- has a `frozen` that isn't `true` or `false`;
-- has an argument with `print_if_null` that isn't `nullable`, or, without
-  `x-erl-to_json`, a `nullable` argument in the description whose type the
-  Erlang code prints as a number or a term rather than as a string: `Integer`,
-  `ProviderSupportStage`, `StorageSupportStage` *(Erlang)*;
+- has a `hint` with a brace, as in a `{placeholder}`;
+- has a `frozen` or a `nullable` that isn't `true` or `false`;
+- has an argument with `print_if_null` that isn't `nullable`;
 - is a file in `definitions/` without the extension `.yaml`.
+
+It also refuses a definition that breaks a limit of its own, one that:
+
+- has an `http_code` that has no macro;
+- has no `class`, unless its `http_code` is Erlang code, or has a `class` next
+  to an `http_code` that is Erlang code, or next to `x-erl-to_errno`;
+- has an `x-erl-to_json`, `x-erl-from_json`, or `x-erl-to_errno` that holds no
+  Erlang code, or an `x-erl-headers` with a key that CONTRIBUTING's
+  [Erlang-specific keys](../CONTRIBUTING.md#erlang-specific-keys) doesn't show,
+  or with a macro that lacks its `alias` or `ref`;
+- has a `hint` next to `x-erl-to_json`, or a `null` description without
+  `x-erl-to_json`;
+- has, without `x-erl-to_json`, a `nullable` argument in the description whose
+  type the Erlang code prints as a number or a term rather than as a string:
+  `Integer`, `ProviderSupportStage`, `StorageSupportStage`;
+- has two arguments whose names come out the same when `Json`, `Print`,
+  `JsonTmp`, or `PrintTmp` is added to either or to neither, such as `limit`
+  and `limitJson`;
+- has an argument whose name, with one of those added or none, is
+  `errorCtx`, `errorCtxJson`, `odErrorJson`, `detailsJson`, or `element`, such
+  as `details`;
+- is a file named after another error's file with `_id` or `_type` added, such
+  as `bad_value_token_type.yaml` next to `bad_value_token.yaml`.
 
 ## An argument
 
@@ -159,8 +181,8 @@ than from the format. The generator refuses a definition that:
 
 | Field | Required | Holds |
 |---|---|---|
-| `name` | ✓ | the key of the value in `details`, and the name that the description refers to as `{name}` |
-| `type` | ✓ | one of the [argument types](#argument-types) |
+| `name` | ✓ | the key of the value in `details`, and the name that the description refers to as `{name}`; in camelCase: a lowercase letter, then letters and digits |
+| `type` | ✓ | one of the [argument types](#argument-types): a name, such as `Binary`, or a list or an enum, `{List: <type>}` or `{Enum: [<value>, …]}` |
 | `nullable` | — | `true` when the value may be null: the key then holds `null`, and a decoder reads a missing key as null; `false` by default |
 | `print_if_null` | — | what the description shows for a null value, only with `nullable: true`; without it, `null` |
 
@@ -215,61 +237,77 @@ its class's, and states why in `reason`.
 
 ## Argument types
 
-<sub>source: `onedata-errors/generators/erlang/arg_types.py#ARG_TYPES`</sub>
+<sub>source: `onedata-errors/generators/erlang/definitions.py#parse_type`,
+`onedata-errors/generators/erlang/arg_types.py#ARG_TYPES`, `#resolve`</sub>
 
 A type says what value an argument holds, its JSON form in `details`, and how
-the description prints it. Some types encode their value with a function of
-ctool, the library that the Erlang services of Onedata share; the table gives
-the result, and the function where its set of values is long.
+the description prints it. A definition writes it as its name, or, for a list
+or an enum, as a map of one key, `List` or `Enum`, which holds the type's
+parameter:
+
+```yaml
+args:
+  - name: hostname
+    type: Binary
+  - name: clusterType
+    type:
+      Enum: [onezone, oneprovider]
+  - name: servers
+    type:
+      List: DnsServer
+```
+
+Some types encode their value with a function of ctool, the library that the
+Erlang services of Onedata share; the table gives the result, and the function
+where its set of values is long.
 
 | Type | Value | JSON | Printed |
 |---|---|---|---|
 | `AaiService` | a Onedata service | object: `type`, one of `oz_worker`, `oz_panel`, `op_worker`, `op_panel`, and `id` | `<type>:<id>` |
 | `AaiSubject` | who makes a request | object: `type`, one of `nobody`, `user`, `group`, `oneprovider`, and `id`, `null` for `nobody`; the system's own subject is sent as `nobody` | `<type>:<id>` from the Erlang term: `nobody:undefined`, and `root:undefined` for the system's own subject |
 | `AtmDataType` | an automation data type | string: `array`, `boolean`, `dataset`, `file`, `group`, `number`, `object`, `range`, `string`, or `timeSeriesMeasurement` | as in the JSON |
-| `AtmDataTypes` | automation data types | array of `AtmDataType` strings | comma-separated |
-| `AtmStoreTypes` | automation store types | array of strings, each `auditLog`, `list`, `range`, `singleValue`, `timeSeries`, or `treeForest` | comma-separated |
+| `AtmStoreType` | an automation store type | string: `auditLog`, `list`, `range`, `singleValue`, `timeSeries`, or `treeForest` | as in the JSON |
 | `AtmTaskArgumentValueBuilderType` | how an automation task's argument gets its value | string: `iteratedItem`, `const`, `object`, `storeCredentials`, or `singleValueStoreContent` | as in the JSON |
-| `AtmTaskArgumentValueBuilderTypes` | several of these | array of `AtmTaskArgumentValueBuilderType` strings | comma-separated |
-| `AtmWorkflowSchemaIds` | IDs of automation workflow schemas | array of strings | comma-separated |
-| `Atom` | a name whose meaning depends on the definition, such as a POSIX error code in `posix` | string | as in the JSON |
-| `Binaries` | strings | array of strings | comma-separated |
+| `Atom` | a name whose meaning depends on the definition, such as an identity provider in `badIdpAccessToken` | string | as in the JSON |
 | `Binary` | a string | string | as it is |
-| `DnsServers` | DNS servers | array of strings, each an IPv4 address or `system defaults` | comma-separated |
+| `DnsServer` | a DNS server | string: an IPv4 address, or `system defaults` | as in the JSON |
+| `{Enum: [<value>, …]}` | one of the values that the definition lists (at least one, none twice), each a lowercase letter followed by lowercase letters, digits, and underscores | string: the value | as in the JSON |
+| `Errno` | a POSIX error code, one of [`errno`](#a-definition)'s names | string: the name in lowercase, such as `enoent` | as in the JSON |
 | `GriEntityType` | the kind of an entity in Onedata's graph of resources | string, such as `space`, `user`, or `file`; the set is in [`gri:serialize_type/2`](https://github.com/onedata/ctool/blob/develop/src/graph_sync/gri.erl) | as in the JSON |
 | `Integer` | an integer | number | in decimal |
 | `InviteTokenType` | the kind of an invite token, or any kind | string: `any`, `userJoinGroup`, `groupJoinGroup`, `userJoinSpace`, `groupJoinSpace`, `supportSpace`, `harvesterJoinSpace`, `registerOneprovider`, `userJoinCluster`, `groupJoinCluster`, `userJoinHarvester`, `groupJoinHarvester`, `spaceJoinHarvester`, `userJoinAtmInventory`, or `groupJoinAtmInventory` | in snake case, such as `user_join_space` |
 | `Json` | any JSON value | the value as it is | as compact JSON text |
+| `{List: <type>}` | values of the type; the Erlang generator takes only a type that it prints as in the JSON or as it is: `AtmDataType`, `AtmStoreType`, `AtmTaskArgumentValueBuilderType`, `Atom`, `Binary`, `DnsServer`, `Errno`, `GriEntityType`, or an `Enum` | array of the type's JSON forms | the JSON forms, comma-separated |
 | `MetricConfig` | the configuration of a time series metric | object: `resolution` in seconds, 0 for infinity; `retention`, a positive integer; `aggregator`, one of `sum`, `max`, `min`, `first`, `last`, `avg`; a decoder accepts only the resolutions 0, 1, 5, 60, 3600, 86400, 604800, 2592000, and 31536000 | `metric_config{resolution = 60, retention = 1440, aggregator = sum}` |
 | `OnedataError` | another error | the other error's JSON, of the [same shape](#the-errors-json) | the other error's description |
-| `Path` | a file system path | string | as in the JSON |
 | `ProviderSupportStage` | a Oneprovider's stage in supporting a space | string: `none`, `joining`, `active`, `remodelling`, `evictingReplicas`, `purgingStorages`, `purgingDatabase`, or `retired` | in snake case, such as `evicting_replicas` |
 | `StorageSupportStage` | a storage's stage in supporting a space | string: `none`, `joining`, `active`, `resizing:<target size>`, `purging`, `retiring`, or `retired` | as an Erlang term, such as `{resizing,1073741824}` |
 | `TokenType` | the type of a token | object with one key: `accessToken`, holding `{}` or `{"sessionId": …}`; `identityToken`, holding `{}`; or `inviteToken`, which holds `inviteType`, the target's ID under a key that depends on the type, and `parameters`; see [`token_type:to_json/1`](https://github.com/onedata/ctool/blob/develop/src/auth/token_type.erl) | such as `invite token for a user to join space "s1"` |
 | `TscLayout` | the layout of a time series collection | object: the name of each time series, with the array of its metrics' names | `<series> -> [<metric>, …]`, comma-separated |
 | `UnverifiedCaveat` | a caveat of a token that failed verification | object with `type`, one of `time`, `ip`, `asn`, `geo.country`, `geo.region`, `service`, `consumer`, `interface`, `api`, `data.readonly`, `data.path`, `data.objectid`, and the caveat's own fields, except the deprecated scope caveat, `{"scope": "identityToken"}`; see [`caveats:to_json/1`](https://github.com/onedata/ctool/blob/develop/src/auth/caveats.erl) | a sentence, such as `unverified time caveat: this token has expired at …` |
 
-`AtmDataTypes` is in no definition today. The errors with `x-erl-to_json`
-build their JSON in Erlang code, which needn't follow their arguments' types;
-see [Errors partly written in Erlang](#errors-partly-written-in-erlang).
-
-<!-- FLAG: VFS-12587 changes this: `AtmDataTypes` and `AtmTaskArgumentValueBuilderTypes` are replaced with a list of `AtmDataType` and of `AtmTaskArgumentValueBuilderType` -->
-<!-- FLAG: VFS-12588 changes this: `Atom` is replaced with an enum type with a concrete set of values -->
-<!-- FLAG: VFS-12589 changes this: `Path` is removed -->
+A service encodes a value of `Enum` or `Errno` only when the type lists it, and
+a decoder reads any other value as an unrecognized error; see
+[Decoding](#decoding). The errors with `x-erl-to_json` build their JSON in
+Erlang code, which needn't follow their arguments' types; see [Errors partly
+written in Erlang](#errors-partly-written-in-erlang).
 
 ## The description and the hint
 
 <sub>source:
 `onedata-errors/generators/erlang/error_module.py#_generate_description_tokens`,
+`onedata-errors/generators/erlang/render.py#binary_literal`,
 `onedata-errors/generators/erlang/templates/od_error.erl.template#format_description/2`</sub>
 
 The description, in English and usually one sentence, is read by the developer
-of a REST client and by an operator reading a log. `{name}` in it stands for the
-argument of that name, printed as its [type](#argument-types) prints it; a null
-value prints the argument's `print_if_null`, or `null` without one. A
-description with placeholders ends with exactly one full stop: the generated
-code trims the full stops at the description's end and adds one, so a
-description that ends with a placeholder needs none of its own.
+of a REST client and by an operator reading a log. `{name}` in it, where the
+braces hold only letters, digits, and underscores, stands for the argument of
+that name, printed as its [type](#argument-types) prints it; a null value
+prints the argument's `print_if_null`, or `null` without one. Other braces,
+such as `{}` or `{ x }`, are text. A description with placeholders ends with
+exactly one full stop: the generated code trims the full stops at the
+description's end and adds one, so a description that ends with a placeholder
+needs none of its own.
 
 A few descriptions refer to a macro of the Erlang code in place of an argument;
 see [Errors partly written in Erlang](#errors-partly-written-in-erlang).
@@ -278,6 +316,9 @@ The hint is a fixed sentence, with no placeholders: what the client can do about
 the error. It's in the JSON under its own key, `hint`, next to the description.
 The GUI shows its own texts, which it finds by the `id`; for an `id` with no
 text of its own, the user sees only the error's JSON, its description included.
+
+The description, the hint, and `print_if_null` may hold any Unicode
+characters, which reach the JSON as written.
 
 ## The error's JSON
 
@@ -296,7 +337,7 @@ the key `error`.
 | `hint` | when the definition has a hint | the hint |
 | `ctx` | always, except in the four `deprecated` errors, and in an unrecognized error passed on without one | where and when the error was raised, or `null` when the code that raised it gave no context |
 
-The six errors with `x-erl-to_json` have these keys, with `details` of their
+The three errors with `x-erl-to_json` have these keys, with `details` of their
 own; see [Errors partly written in Erlang](#errors-partly-written-in-erlang).
 
 `ctx` has nine keys, each `null` when it's unknown:
@@ -305,7 +346,7 @@ own; see [Errors partly written in Erlang](#errors-partly-written-in-erlang).
 |---|---|
 | `onedataErrorsRevision` | the commit of this repository that the service's code was generated from, its first eight characters |
 | `module`, `line` | the place in the code that raised the error |
-| `timestamp` | the time, in milliseconds since the Unix epoch |
+| `timestamp` | the time, in one of two forms: ISO 8601 text in UTC, to the millisecond, such as `2026-11-11T14:39:15.886Z`; or milliseconds since the Unix epoch as a number, in an error whose JSON was built only by services older than 26.0; see [Decoding](#decoding) |
 | `service` | the service that raised it: `ozw` (Onezone), `opw` (Oneprovider), `ozp` or `opp` (their Onepanels) |
 | `serviceId`, `serviceDomain`, `serviceReleaseVersion`, `serviceBuildVersion` | that service's ID, domain, and versions |
 
@@ -325,7 +366,7 @@ keys and is cut short here:
   },
   "description": "You must authenticate yourself to perform this operation: The token is not valid.",
   "ctx": {
-    "timestamp": 1794407955886,
+    "timestamp": "2026-11-11T14:39:15.886Z",
     "serviceReleaseVersion": null,
     "serviceId": null,
     "serviceDomain": null,
@@ -342,6 +383,7 @@ keys and is cut short here:
 
 <sub>source:
 `onedata-errors/generators/erlang/templates/errors.erl.template#from_json/1`,
+`onedata-errors/generators/erlang/templates/od_error.erl.template#ctx_from_json/1`,
 `onedata-errors/generators/erlang/args_code.py#decode_arg`</sub>
 
 Services of different versions pass errors to one another, so an error may reach
@@ -351,9 +393,9 @@ copy of the definitions:
 - **An `id` that it doesn't know**, and any JSON that it can't decode, it
   keeps as an unrecognized error, class `UNKNOWN`: it passes the JSON on as it
   came, with a `description` added when there's none. Such JSON includes a
-  value outside the set of a type, such as a stage that a newer service added,
-  a missing key of an argument that isn't `nullable`, and a `service` in `ctx`
-  that it doesn't know.
+  value outside the set of a type, such as a stage or an `Enum` value that a
+  newer service added, and a missing key of an argument that isn't
+  `nullable`.
 - **A key of `details` that it doesn't know**, it ignores.
 - **A missing key of a `nullable` argument**, it reads as `null`.
 - **A key of `ctx` that it doesn't know**, it keeps and passes on, from
@@ -362,6 +404,16 @@ copy of the definitions:
 - **A top-level key that it doesn't know**, it drops from an error that it
   recognizes, whose JSON it builds anew; an unrecognized error passes on as
   it came.
+
+`service` and `timestamp` of `ctx` changed in 26.0, and a service reads them
+by its version:
+
+| In `ctx` | A service of 26.0 or newer | A service of 25.x |
+|---|---|---|
+| a `service` that it doesn't know | reads it as `null`; the error stays recognized | keeps the error as unrecognized |
+| a `timestamp` as ISO 8601 text | reads it, and passes it on as text | passes it on as it came; the error stays recognized |
+| a `timestamp` as an integer | reads it as milliseconds since the Unix epoch, and passes it on as text | passes it on as it came |
+| a `timestamp` that it can't read | reads it as `null`; the error stays recognized | passes it on as it came |
 
 ## Stability
 
@@ -378,6 +430,13 @@ What a client can rely on between versions:
   to an existing error only as `nullable`, so an error from an older service
   lacks it and a client reads the missing key as `null`. An argument is
   renamed or removed only when the older services have it `nullable`.
+- **A value may be added to an `Enum` or to `Errno`.** A service reads an
+  error with the new value as unrecognized when its definition of the
+  argument has the `Enum` without that value, or, from 26.0 onward, when its
+  `ERRNOS` lacks the new code. A value is removed or renamed only in a
+  release that breaks compatibility with the older ones: within a line of
+  compatible releases, a service of the other version would read an error
+  with the value as unrecognized, whether the argument is `nullable` or not.
 - **A `frozen` error keeps its `id` and the keys of its details for good.**
   Services match these errors in their code, by the `id` and the keys;
   `tests/frozen_errors.yaml` lists them.
@@ -399,29 +458,26 @@ them isn't described by its YAML alone: part of the error is in Erlang code.
 
 | Key | For a reader of the YAML | The errors with it |
 |---|---|---|
-| `x-erl-to_json` | the JSON is built by Erlang code, with the `details` in the table below; the `description` may then be `null`, and the error has no `hint` | `badData`, `relationAlreadyExists`, `relationDoesNotExist` (these three with a `null` description), `forbiddenForCurrentArchiveState`, `nodeNotCompatible`, `storageTestFailed` |
-| `x-erl-from_json` | the JSON is decoded by Erlang code | `badData`, `forbiddenForCurrentArchiveState`, `storageTestFailed` |
+| `x-erl-to_json` | the JSON is built by Erlang code, with the `details` in the table below; the `description` may then be `null`, and the error has no `hint` | `badData`, `relationAlreadyExists` (these two with a `null` description), `forbiddenForCurrentArchiveState` |
+| `x-erl-from_json` | the JSON is decoded by Erlang code | `badData`, `forbiddenForCurrentArchiveState` |
 | `http_code` as Erlang code | the HTTP status code depends on an argument, as described below; the error has no class | `posix`, `errorOnNodes` |
 | `x-erl-to_errno` | the errno depends on an argument, next to an `http_code` in Erlang | `posix` |
-| `x-erl-headers` | the description refers to a macro of the Erlang code by an alias, in place of an argument | `badValueFullName`, `badValueName`, `badValuePassword`, `badValueUsername`; also `nodeNotCompatible`, with a header file and no macro |
+| `x-erl-headers` | the description refers to a macro of the Erlang code by an alias, in place of an argument | `badValueFullName`, `badValueName`, `badValuePassword`, `badValueUsername` |
 | `deprecated` | the JSON holds only `id` and `description`; the Erlang generator skips the definition, and the services' code for it is written by hand | `alreadyExists`, `notFound`, `notSupported`, `timeout` |
 
-The six errors with `x-erl-to_json` have `id`, `ctx`, and `description` like
+The three errors with `x-erl-to_json` have `id`, `ctx`, and `description` like
 the others, and these `details`:
 
 | Error | `details` |
 |---|---|
 | `badData` | `key`, a string, and either `specificError`, another error's JSON, or `hint`, a string or `null`, in place of its declared argument `specificErrorOrHint` |
 | `relationAlreadyExists` | `childType` and `parentType`, as `GriEntityType` strings; `childId` and `parentId` |
-| `relationDoesNotExist` | the same keys, with `childType` and `parentType` as the Erlang names of the entity types, such as `od_space` |
-| `nodeNotCompatible` | `hostname` and `clusterType`, as their types give them |
 | `forbiddenForCurrentArchiveState` | `currentState` and `allowedStates`, each a string that holds the value's JSON text |
-| `storageTestFailed` | `operation`, as its type gives it |
 
 <!-- FLAG: VFS-12637 changes this: the four errors are generated like the others, and `deprecated` goes -->
 
-`posix` carries the errno as its argument, and its HTTP status code comes
-from the errno:
+`posix` carries the errno as its argument `errno`, of the type `Errno`, and its
+HTTP status code comes from the errno:
 
 | errno | Class | HTTP |
 |---|---|---|
