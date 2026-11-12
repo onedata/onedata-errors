@@ -23,7 +23,7 @@ EXPECTED_DIR = GOLDEN_DIR / "expected"
 ALL_TYPES_DEFINITION = GOLDEN_DIR / "definitions" / "types" / "all_types.yaml"
 
 # no real type is without JSON code and prints its JSON form
-FIXTURE_JSON_PRINTED = ArgType(fmt="~ts", to_print="{json}")
+FIXTURE_JSON_PRINTED = ArgType(fmt_control_sequence="~ts", to_print="{json}")
 
 
 def test_generated_modules_match_expected(

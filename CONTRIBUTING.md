@@ -390,8 +390,8 @@ How the text goes into the YAML:
   spaces. A space at the end of a line then doubles the space in the text.
 - Use `|-` for a description of several lines: it keeps the newlines.
 - A value goes into the text as its argument's type prints it, by the type's
-  `to_print` and `fmt`; a null value of a nullable argument prints the
-  argument's `print_if_null`. See
+  `to_print` and `fmt_control_sequence`; a null value of a nullable argument
+  prints the argument's `print_if_null`. See
   [Argument types](#argument-types).
 
 ## Writing a hint
@@ -560,7 +560,7 @@ For the Erlang generator:
 
    ```python
    "MyType": ArgType(
-       fmt="~ts",
+       fmt_control_sequence="~ts",
        to_json="my_module:to_json({value})",
        from_json="my_module:from_json({json})",
    ),
@@ -586,7 +586,7 @@ An `ArgType` sets what differs from these defaults:
 
 | Attribute | Decides | Names the value by | Default |
 |---|---|---|---|
-| `fmt` | the Erlang format control sequence that prints the value in the description | — | `~w` |
+| `fmt_control_sequence` | the Erlang format control sequence that prints what `to_print` yields, such as `~ts` for a binary | — | `~w` |
 | `to_json` | the JSON form of the value | `{value}` | `{value}`, the value as it is |
 | `from_json` | the value, from its JSON form | `{json}` | `{json}`, the JSON form as it is |
 | `to_print` | what the description prints | `{value}` or `{json}` | `{value}`, the value as it is |

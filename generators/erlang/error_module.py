@@ -108,7 +108,7 @@ def _generate_encoding_and_details(
 
         if arg_encoding.print_var:
             fmt_info.fmt_vars[arg.name] = arg_encoding.print_var
-            fmt_info.control_sequences[arg.name] = arg.type.fmt
+            fmt_info.control_sequences[arg.name] = arg.type.fmt_control_sequence
 
     if encoding_tokens:
         encoding_tokens.append("\n")
