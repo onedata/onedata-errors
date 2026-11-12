@@ -39,6 +39,13 @@
 
 
 %%--------------------------------------------------------------------
+%% enums errors
+%%--------------------------------------------------------------------
+-define(ERR_ENUMS_ID, <<"enums">>).
+-define(ERR_ENUMS_TYPE, od_error_enums).
+
+
+%%--------------------------------------------------------------------
 %% hooks errors
 %%--------------------------------------------------------------------
 -define(ERR_ERLANG_HOOKS_ID, <<"erlangHooks">>).
@@ -90,6 +97,7 @@
     ?ERROR_NOT_FOUND_ID => ?ERROR_NOT_FOUND_TYPE,
     ?ERROR_NOT_SUPPORTED_ID => ?ERROR_NOT_SUPPORTED_TYPE,
     ?ERROR_TIMEOUT_ID => ?ERROR_TIMEOUT_TYPE,
+    ?ERR_ENUMS_ID => ?ERR_ENUMS_TYPE,
     ?ERR_ERLANG_HOOKS_ID => ?ERR_ERLANG_HOOKS_TYPE,
     ?ERR_ERLANG_HTTP_CODE_ID => ?ERR_ERLANG_HTTP_CODE_TYPE,
     ?ERR_HEADERS_ID => ?ERR_HEADERS_TYPE,

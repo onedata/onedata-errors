@@ -90,6 +90,13 @@
 
 
 %%--------------------------------------------------------------------
+%% enums errors
+%%--------------------------------------------------------------------
+-define(ERR_ENUMS(Plain, Reserved, Nullable, Many), ?ERR(?ERR_ENUMS_TYPE, {Plain, Reserved, Nullable, Many})).
+-define(ERR_ENUMS(ErrorCtx, Plain, Reserved, Nullable, Many), ?ERR(?ERR_ENUMS_TYPE, {Plain, Reserved, Nullable, Many}, ErrorCtx)).
+
+
+%%--------------------------------------------------------------------
 %% hooks errors
 %%--------------------------------------------------------------------
 -define(ERR_ERLANG_HOOKS(Code), ?ERR(?ERR_ERLANG_HOOKS_TYPE, {Code})).

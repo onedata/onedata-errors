@@ -67,6 +67,9 @@
     od_error_not_supported:t() | 
     od_error_timeout:t().
 
+-type enums_error() ::
+    od_error_enums:t().
+
 -type hooks_error() ::
     od_error_erlang_hooks:t() |
     od_error_erlang_http_code:t() |
@@ -86,6 +89,7 @@
 
 -type error() ::
     deprecated_error() |
+    enums_error() |
     hooks_error() |
     lists_error() |
     types_error() |
@@ -93,6 +97,7 @@
 
 -export_type([
     deprecated_error/0,
+    enums_error/0,
     hooks_error/0,
     lists_error/0,
     types_error/0,

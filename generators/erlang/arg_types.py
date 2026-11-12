@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from .constants import INDENT
-from .definitions import LIST, TypeRef
+from .definitions import ENUM, LIST, TypeRef
 from .render import substitute
 
 _VALUE: Final = "{value}"
@@ -204,6 +204,8 @@ def resolve(type_ref: TypeRef) -> ArgType:
     """Return the Erlang of the type that a definition names."""
     if type_ref.name == LIST and type_ref.element is not None:
         return _list_type(resolve(type_ref.element))
+    if type_ref.name == ENUM:
+        return _enum_type(type_ref.values)
     if type_ref.name not in ARG_TYPES:
         raise ValueError(f"The Erlang generator has no code for the type {type_ref.name}")
     return ARG_TYPES[type_ref.name]
@@ -227,6 +229,29 @@ def _list_type(element: ArgType) -> ArgType:
         to_json=_map(element.to_json, "value") if element.has_to_json_code else _VALUE,
         from_json=_map(element.from_json, "json") if element.has_from_json_code else _JSON,
         to_print=_CSV,
+    )
+
+
+# words that Erlang reads as keywords, not as atoms, unless quoted
+_RESERVED_WORDS: Final = frozenset(
+    {
+        "after", "and", "andalso", "band", "begin", "bnot", "bor", "bsl", "bsr", "bxor",
+        "case", "catch", "cond", "div", "else", "end", "fun", "if", "let", "maybe", "not",
+        "of", "or", "orelse", "receive", "rem", "try", "when", "xor",
+    }
+)  # fmt: skip
+
+
+def _enum_type(values: tuple[str, ...]) -> ArgType:
+    # a clause per value both ways: any other value raises, in the encoding and the decoding
+    atoms = [f"'{value}'" if value in _RESERVED_WORDS else value for value in values]
+    to_json = ";\n".join(f'{INDENT}{atom} -> <<"{value}">>' for atom, value in zip(atoms, values))
+    from_json = ";\n".join(f'{INDENT}<<"{value}">> -> {atom}' for atom, value in zip(atoms, values))
+    return ArgType(
+        fmt_control_sequence="~ts",
+        to_json=f"case {{value}} of\n{to_json}\nend",
+        from_json=f"case {{json}} of\n{from_json}\nend",
+        to_print=_JSON,
     )
 
 

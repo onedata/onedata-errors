@@ -72,7 +72,7 @@ NAMED_TYPES: Final = frozenset(
 # The types that take a parameter, as the one key of a map: {List: <type>}, {Enum: [values]}
 LIST: Final = "List"
 ENUM: Final = "Enum"
-# an enum's value is a JSON string and, in the Erlang code, an atom written bare
+# an enum's value is a JSON string, and a name in a generator's code
 ENUM_VALUE_RE: Final = re.compile(r"[a-z][a-z0-9_]*")
 
 
