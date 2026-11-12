@@ -10,7 +10,7 @@ from typing import Final
 
 from .constants import HORIZONTAL_COMMENT_LINE, INDENT
 from .definitions import OdError, OdErrorGroup
-from .render import fill_template
+from .render import fill_template, template_macros
 
 # the suffixes of an error's attribute macros, ?ERR_<NAME>_ID and ?ERR_<NAME>_TYPE
 ATTR_MACRO_SUFFIXES: Final = ("_id", "_type")
@@ -27,9 +27,11 @@ def error_attrs_hrl(error_groups: list[OdErrorGroup]) -> str:
 
 
 def _check_macro_names(error_groups: list[OdErrorGroup]) -> None:
-    # an error named <other>_id or <other>_type gets the name of the other's attribute macro;
-    # Erlang tells them apart only by the number of arguments, if at all
+    # an error named <other>_id or <other>_type gets the name of the other's attribute macro,
+    # and one named unrecognized_error that of a macro the templates define; Erlang tells
+    # them apart only by the number of arguments, if at all
     names = {od_error.name for group in error_groups for od_error in group.errors}
+    defined = template_macros()
     for group in error_groups:
         for od_error in group.errors:
             for suffix in ATTR_MACRO_SUFFIXES:
@@ -39,6 +41,17 @@ def _check_macro_names(error_groups: list[OdErrorGroup]) -> None:
                         f"The name of {od_error.path} gives the macro "
                         f"?ERR_{od_error.name.upper()}, the attribute macro of {other}"
                     )
+            own = [
+                f"ERR_{od_error.name.upper()}",
+                od_error.get_id_macro(),
+                od_error.get_type_macro(),
+            ]
+            taken = [macro for macro in own if macro in defined]
+            if taken:
+                raise ValueError(
+                    f"The name of {od_error.path} gives the macro ?{taken[0]}, "
+                    "which the templates define"
+                )
 
 
 def errors_hrl(error_groups: list[OdErrorGroup]) -> str:

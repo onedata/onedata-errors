@@ -15,6 +15,8 @@ TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 MAX_LINE_LENGTH = 80
 # the Erlang of the templates has no lowercase word alone in braces
 TEMPLATE_PLACEHOLDER_RE = re.compile(r"\{([a-z_]+)\}")
+# a macro that a template defines itself, as `-define(NAME, …)` or `-define(NAME(Args), …)`
+TEMPLATE_DEFINE_RE = re.compile(r"-define\((\w+)")
 
 
 def fill_template(name: str, **values: str) -> str:
@@ -34,6 +36,15 @@ def fill_template(name: str, **values: str) -> str:
         placeholders = ", ".join("{" + key + "}" for key in unfilled)
         raise ValueError(f"Template {name} has {placeholders}, which nothing fills")
     return substitute(template, values)
+
+
+def template_macros() -> set[str]:
+    """Return the names of the macros that the templates define themselves."""
+    macros: set[str] = set()
+    for name in sorted(os.listdir(TEMPLATES_DIR)):
+        with open(os.path.join(TEMPLATES_DIR, name), encoding="utf-8") as f:
+            macros.update(TEMPLATE_DEFINE_RE.findall(f.read()))
+    return macros
 
 
 def substitute(text: str, values: dict[str, str]) -> str:

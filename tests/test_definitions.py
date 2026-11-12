@@ -465,6 +465,26 @@ def test_error_named_after_another_ones_attribute_macro_is_refused(tmp_path: Pat
         gen_erl.generate(definitions_dir, "test")
 
 
+@pytest.mark.parametrize(
+    ("name", "macro"),
+    [
+        ("unrecognized_error", "ERR_UNRECOGNIZED_ERROR"),
+        ("unrecognized_error_type", "ERR_UNRECOGNIZED_ERROR_TYPE"),
+    ],
+)
+def test_error_named_after_a_macro_of_the_templates_is_refused(
+    name: str, macro: str, tmp_path: Path
+) -> None:
+    definitions_dir = _write_definition(tmp_path, "class: UNAVAILABLE\ndescription: Took long.\n")
+    (tmp_path / "definitions" / "general" / f"{name}.yaml").write_text(
+        "id: unrecognizedErrorAgain\nclass: UNKNOWN\ndescription: Again.\n", encoding="utf-8"
+    )
+
+    load_definitions(definitions_dir)
+    with pytest.raises(ValueError, match=rf"{name}\.yaml gives the macro \?{macro}, which the"):
+        gen_erl.generate(definitions_dir, "test")
+
+
 @pytest.mark.parametrize("subdir", ["missing", "empty"])
 def test_directory_without_definitions_is_refused(subdir: str, tmp_path: Path) -> None:
     (tmp_path / "empty").mkdir()
