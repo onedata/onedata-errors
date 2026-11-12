@@ -74,13 +74,18 @@ the extension `.yaml`, for example
 `definitions/` that isn't a `.yaml` file.
 
 The file name becomes the name of the error's macro (`?ERR_<NAME>`) and of its
-module (`od_error_<name>`), so it has to be unique across the categories. Each
-error also has the macros `?ERR_<NAME>_ID` and `?ERR_<NAME>_TYPE`, so the
+module (`od_error_<name>`), so it has to be unique across the categories. The
+`id` is separate: use the file name converted to camelCase, as most definitions
+do, though nothing enforces it.
+
+Each error also has the macros `?ERR_<NAME>_ID` and `?ERR_<NAME>_TYPE`, so the
 generator refuses a file named after another error's file with `_id` or
 `_type` added: next to `bad_value_token.yaml`, `bad_value_token_type.yaml`
 would make the macro `?ERR_BAD_VALUE_TOKEN_TYPE`, which `badValueToken`
-already has. The `id` is separate: use the file name converted to camelCase,
-as most definitions do, though nothing enforces it.
+already has. For the same kind of clash it refuses `unrecognized_error.yaml`
+and `unrecognized_error_type.yaml`: the generated headers already define
+`?ERR_UNRECOGNIZED_ERROR` and `?ERR_UNRECOGNIZED_ERROR_TYPE`, for an error
+that a service doesn't know.
 
 You may add a category, and move a definition to another one. Each category
 is also an Erlang type, such as `od_error:auth_error()`, which the services

@@ -15,7 +15,7 @@ source_modules:
   - onedata-errors/generators/erlang/templates
   - ctool/scripts/generate_errors.sh
 source_commits:
-  onedata-errors: 861645e
+  onedata-errors: fbb4783
   ctool: d5abc9f0
 ---
 
@@ -95,7 +95,8 @@ flowchart TD
 `onedata-errors/generators/erlang/arg_types.py#resolve`,
 `onedata-errors/generators/erlang/error_module.py#_error_module`,
 `#_check_erlang_vars`, `#_check_printed_nullable_args`,
-`onedata-errors/generators/erlang/headers.py#_check_macro_names`</sub>
+`onedata-errors/generators/erlang/headers.py#_check_macro_names`,
+`onedata-errors/generators/erlang/render.py#template_macros`</sub>
 
 `load_definitions` reads `definitions/` into error groups, one per category
 directory, each holding an `OdError` per definition with its `ErrorArg`s. An
@@ -111,8 +112,12 @@ check of their own, the last row:
 | a list of a type that the Erlang code can't print | `resolve`, called by `_error_module` |
 | two variables of one name, from the arguments' names and the generated code's own | `_check_erlang_vars` |
 | a `nullable` argument in the description whose type isn't printed with `~ts`; see [below](#argument-types-and-their-code) | `_check_printed_nullable_args` |
-| an error's macro that is another error's `?ERR_<NAME>_ID` or `?ERR_<NAME>_TYPE` | `_check_macro_names` |
+| an error's macro that is another error's `?ERR_<NAME>_ID` or `?ERR_<NAME>_TYPE`, or one that a template defines, such as `?ERR_UNRECOGNIZED_ERROR` | `_check_macro_names`, with `template_macros` of `render.py` |
 | a type without Erlang code, which a test keeps from happening | `resolve` |
+
+`template_macros` collects the macro of every `-define` in every template of
+`templates/`, so a macro added to a template is checked without any other
+change.
 
 A refused definition stops `make erlang` with a Python traceback, whose last
 line names the check and the definition's file, such as:
@@ -242,7 +247,7 @@ error's module, or adds to it:
 | `http_code` as Erlang code | `to_http_code/1`, as written; a number gives a clause that returns the number's macro |
 | `x-erl-to_errno` | `to_errno/1`, as written; without it, `to_errno/1` returns `{true, ?ERRNO}` for the error's errno, its class's or its override, and `false` for an error with none |
 | `x-erl-headers` | `include` gives an `-include` line per header; each alias of `macros` in the description prints the macro, with its `fmt_control_sequence`, `~ts` by default |
-| `deprecated` | none: the definition is dropped after the checks of its keys, each argument, its class, and its `x-erl-to_json`, `x-erl-from_json`, `x-erl-to_errno`, and `x-erl-headers`; the other rules aren't checked for it |
+| `deprecated` | none: the definition is dropped after these checks: its keys and the kinds of their values; each argument; its class; its `x-erl-to_json`, `x-erl-from_json`, `x-erl-to_errno`, and `x-erl-headers`. The other rules aren't checked for it |
 
 The four `deprecated` errors are written by hand: their macros, such as
 `?ERROR_NOT_FOUND`, and their cases in `errors.erl` are in the templates, and

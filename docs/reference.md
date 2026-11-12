@@ -21,7 +21,7 @@ source_modules:
   - ctool/src/automation/workflow_schema/atm_task_argument_value_builder.erl
   - ctool/src/utils/ip_utils.erl
 source_commits:
-  onedata-errors: 861645e
+  onedata-errors: fbb4783
   ctool: d5abc9f0
 ---
 
@@ -106,7 +106,9 @@ no definition may use again; see [Stability](#stability).
 ## A definition
 
 <sub>source:
-`onedata-errors/generators/erlang/definitions.py#_load_error_definition`</sub>
+`onedata-errors/generators/erlang/definitions.py#_load_error_definition`,
+`onedata-errors/generators/erlang/error_module.py#_check_erlang_vars`,
+`onedata-errors/generators/erlang/headers.py#_check_macro_names`</sub>
 
 | Field | Required | Holds | In the JSON |
 |---|---|---|---|
@@ -136,8 +138,13 @@ rules below. The Erlang generator refuses a definition that breaks a rule of
 the format, one that:
 
 - lacks `id` or `description`, or has an argument without `name` or `type`;
-- isn't a map, or has `args` that isn't a list, or an `id`, a
-  `print_if_null`, or a `description` other than `null` that isn't text;
+- isn't a map, or has `args` that isn't a list, an `id` that isn't text or is
+  empty, an `http_code` that is neither an integer nor
+  [Erlang code](#errors-partly-written-in-erlang) as text, or a
+  `description`, a `class`, an `errno`, a `hint`, a `reason`, or a
+  `print_if_null` that is neither text nor `null` (a `null` in any of these
+  but `description` is the same as leaving the key out, so `class: null` is no
+  class);
 - has a key that the tables on this page don't name, in the definition or in
   an argument;
 - has an argument whose `name` isn't camelCase, or two arguments of one name;
@@ -158,9 +165,10 @@ It also refuses a definition that breaks a limit of its own, one that:
 - has no `class`, unless its `http_code` is Erlang code, or has a `class` next
   to an `http_code` that is Erlang code, or next to `x-erl-to_errno`;
 - has an `x-erl-to_json`, `x-erl-from_json`, or `x-erl-to_errno` that holds no
-  Erlang code, or an `x-erl-headers` with a key that CONTRIBUTING's
-  [Erlang-specific keys](../CONTRIBUTING.md#erlang-specific-keys) doesn't show,
-  or with a macro that lacks its `alias` or `ref`;
+  Erlang code, or an `x-erl-headers` of a shape other than the one that
+  CONTRIBUTING's [Erlang-specific keys](../CONTRIBUTING.md#erlang-specific-keys)
+  shows, where `include` and `macros` are each optional;
+- has a `deprecated` that isn't `true` or `false`;
 - has a `hint` next to `x-erl-to_json`, or a `null` description without
   `x-erl-to_json`;
 - has, without `x-erl-to_json`, a `nullable` argument in the description whose
@@ -173,7 +181,10 @@ It also refuses a definition that breaks a limit of its own, one that:
   `errorCtx`, `errorCtxJson`, `odErrorJson`, `detailsJson`, or `element`, such
   as `details`;
 - is a file named after another error's file with `_id` or `_type` added, such
-  as `bad_value_token_type.yaml` next to `bad_value_token.yaml`.
+  as `bad_value_token_type.yaml` next to `bad_value_token.yaml`, or is
+  `unrecognized_error.yaml` or `unrecognized_error_type.yaml`, whose macros
+  the generated code already defines; see CONTRIBUTING's
+  [Where the file goes](../CONTRIBUTING.md#where-the-file-goes).
 
 ## An argument
 
