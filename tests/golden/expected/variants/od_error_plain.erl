@@ -33,12 +33,12 @@
 
 -spec to_json(t()) -> json_utils:json_map().
 to_json(?ERR_PLAIN(ErrorCtx, NoJsonNotPrinted, NoJsonValuePrinted, NoJsonJsonPrinted, NoJsonCodePrinted, JsonNotPrinted, JsonValuePrinted, JsonJsonPrinted, JsonCodePrinted)) ->
-    NoJsonCodePrintedPrint = json_utils:encode(NoJsonCodePrinted),
-    JsonNotPrintedJson = token_type:to_json(JsonNotPrinted),
-    JsonValuePrintedJson = support_stage:serialize(provider, JsonValuePrinted),
-    JsonJsonPrintedJson = erlang:atom_to_binary(JsonJsonPrinted, utf8),
-    JsonCodePrintedJson = token_type:to_json(JsonCodePrinted),
-    JsonCodePrintedPrint = token_type:to_printable(JsonCodePrinted),
+    NoJsonCodePrintedPrint = fixture:to_print(NoJsonCodePrinted),
+    JsonNotPrintedJson = fixture:to_json(JsonNotPrinted),
+    JsonValuePrintedJson = fixture:to_json(JsonValuePrinted),
+    JsonJsonPrintedJson = fixture:to_json(JsonJsonPrinted),
+    JsonCodePrintedJson = fixture:to_json(JsonCodePrinted),
+    JsonCodePrintedPrint = fixture:to_print(JsonCodePrinted),
 
     #{
         <<"id">> => ?ERR_PLAIN_ID,
@@ -54,7 +54,7 @@ to_json(?ERR_PLAIN(ErrorCtx, NoJsonNotPrinted, NoJsonValuePrinted, NoJsonJsonPri
             <<"jsonCodePrinted">> => JsonCodePrintedJson
         },
         <<"description">> => od_error:format_description(
-            "Printed: ~ts, ~ts, ~ts, ~w, ~ts, ~ts.",
+            "Printed: ~ts, ~ts, ~ts, ~ts, ~ts, ~ts.",
             [NoJsonValuePrinted, NoJsonJsonPrinted, NoJsonCodePrintedPrint, JsonValuePrinted, JsonJsonPrintedJson, JsonCodePrintedPrint]
         )
     }.
@@ -72,13 +72,13 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_PLAIN_ID}) ->
     NoJsonJsonPrinted = maps:get(<<"noJsonJsonPrinted">>, DetailsJson),
     NoJsonCodePrinted = maps:get(<<"noJsonCodePrinted">>, DetailsJson),
     JsonNotPrintedJson = maps:get(<<"jsonNotPrinted">>, DetailsJson),
-    JsonNotPrinted = token_type:from_json(JsonNotPrintedJson),
+    JsonNotPrinted = fixture:from_json(JsonNotPrintedJson),
     JsonValuePrintedJson = maps:get(<<"jsonValuePrinted">>, DetailsJson),
-    JsonValuePrinted = support_stage:deserialize(provider, JsonValuePrintedJson),
+    JsonValuePrinted = fixture:from_json(JsonValuePrintedJson),
     JsonJsonPrintedJson = maps:get(<<"jsonJsonPrinted">>, DetailsJson),
-    JsonJsonPrinted = erlang:binary_to_existing_atom(JsonJsonPrintedJson, utf8),
+    JsonJsonPrinted = fixture:from_json(JsonJsonPrintedJson),
     JsonCodePrintedJson = maps:get(<<"jsonCodePrinted">>, DetailsJson),
-    JsonCodePrinted = token_type:from_json(JsonCodePrintedJson),
+    JsonCodePrinted = fixture:from_json(JsonCodePrintedJson),
 
     ?ERR_PLAIN(ErrorCtx, NoJsonNotPrinted, NoJsonValuePrinted, NoJsonJsonPrinted, NoJsonCodePrinted, JsonNotPrinted, JsonValuePrinted, JsonJsonPrinted, JsonCodePrinted).
 

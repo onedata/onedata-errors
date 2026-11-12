@@ -40,22 +40,22 @@ to_json(?ERR_NULLABLE(ErrorCtx, NoJsonNotPrinted, NoJsonValuePrinted, NoJsonJson
         undefined ->
             {null, null};
         _ ->
-            NoJsonCodePrintedPrintTmp = json_utils:encode(NoJsonCodePrinted),
+            NoJsonCodePrintedPrintTmp = fixture:to_print(NoJsonCodePrinted),
             {NoJsonCodePrinted, NoJsonCodePrintedPrintTmp}
     end,
     {JsonValuePrintedJson, JsonValuePrintedPrint} = case JsonValuePrinted of
         undefined ->
             {null, null};
         _ ->
-            JsonValuePrintedJsonTmp = token_type:invite_type_to_str(JsonValuePrinted),
+            JsonValuePrintedJsonTmp = fixture:to_json(JsonValuePrinted),
             {JsonValuePrintedJsonTmp, JsonValuePrinted}
     end,
     {JsonCodePrintedJson, JsonCodePrintedPrint} = case JsonCodePrinted of
         undefined ->
             {null, null};
         _ ->
-            JsonCodePrintedJsonTmp = token_type:to_json(JsonCodePrinted),
-            JsonCodePrintedPrintTmp = token_type:to_printable(JsonCodePrinted),
+            JsonCodePrintedJsonTmp = fixture:to_json(JsonCodePrinted),
+            JsonCodePrintedPrintTmp = fixture:to_print(JsonCodePrinted),
             {JsonCodePrintedJsonTmp, JsonCodePrintedPrintTmp}
     end,
 
@@ -92,13 +92,13 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_NULLABLE_ID}) ->
         null ->
             undefined;
         JsonValuePrintedJson ->
-            token_type:invite_type_from_str(JsonValuePrintedJson)
+            fixture:from_json(JsonValuePrintedJson)
     end,
     JsonCodePrinted = case maps:get(<<"jsonCodePrinted">>, DetailsJson, null) of
         null ->
             undefined;
         JsonCodePrintedJson ->
-            token_type:from_json(JsonCodePrintedJson)
+            fixture:from_json(JsonCodePrintedJson)
     end,
 
     ?ERR_NULLABLE(ErrorCtx, NoJsonNotPrinted, NoJsonValuePrinted, NoJsonJsonPrinted, NoJsonCodePrinted, JsonValuePrinted, JsonCodePrinted).

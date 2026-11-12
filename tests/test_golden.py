@@ -23,14 +23,30 @@ GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 EXPECTED_DIR = GOLDEN_DIR / "expected"
 ALL_TYPES_DEFINITION = GOLDEN_DIR / "definitions" / "types" / "all_types.yaml"
 
-# no real type is without JSON code and prints its JSON form
-FIXTURE_JSON_PRINTED = ArgType(fmt_control_sequence="~ts", to_print="{json}")
+# A type per kind of encoding that the variants name: with or without JSON code, printed as
+# the value, as the JSON form or by code; so that a change to a real type moves no variant
+_TO_JSON = "fixture:to_json({value})"
+_FROM_JSON = "fixture:from_json({json})"
+_TO_PRINT = "fixture:to_print({value})"
+FIXTURE_TYPES = {
+    "FixtureNoJson": ArgType(fmt_control_sequence="~ts"),
+    "FixtureNoJsonJsonPrinted": ArgType(fmt_control_sequence="~ts", to_print="{json}"),
+    "FixtureNoJsonCodePrinted": ArgType(fmt_control_sequence="~ts", to_print=_TO_PRINT),
+    "FixtureJson": ArgType(fmt_control_sequence="~ts", to_json=_TO_JSON, from_json=_FROM_JSON),
+    "FixtureJsonJsonPrinted": ArgType(
+        fmt_control_sequence="~ts", to_json=_TO_JSON, from_json=_FROM_JSON, to_print="{json}"
+    ),
+    "FixtureJsonCodePrinted": ArgType(
+        fmt_control_sequence="~ts", to_json=_TO_JSON, from_json=_FROM_JSON, to_print=_TO_PRINT
+    ),
+}
 
 
 def test_generated_files_match_expected(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setitem(ARG_TYPES, "FixtureJsonPrinted", FIXTURE_JSON_PRINTED)
+    for name, arg_type in FIXTURE_TYPES.items():
+        monkeypatch.setitem(ARG_TYPES, name, arg_type)
 
     files = gen_erl.generate(str(GOLDEN_DIR / "definitions"), "test")
 

@@ -2,27 +2,27 @@ id: printIfNull
 class: INVALID_ARGUMENT
 args:
   - name: noJsonValuePrinted
-    type: Binary
+    type: FixtureNoJson
     nullable: true
     print_if_null: nothing
   - name: noJsonJsonPrinted
-    type: FixtureJsonPrinted
+    type: FixtureNoJsonJsonPrinted
     nullable: true
     print_if_null: nothing
   - name: noJsonCodePrinted
-    type: Json
+    type: FixtureNoJsonCodePrinted
     nullable: true
     print_if_null: nothing
   - name: jsonValuePrinted
-    type: InviteTokenType
+    type: FixtureJson
     nullable: true
     print_if_null: nothing
   - name: jsonJsonPrinted
-    type: Atom
+    type: FixtureJsonJsonPrinted
     nullable: true
     print_if_null: nothing
   - name: jsonCodePrinted
-    type: TokenType
+    type: FixtureJsonCodePrinted
     nullable: true
     print_if_null: nothing
 description: >-

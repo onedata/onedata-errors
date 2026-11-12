@@ -2,22 +2,22 @@ id: nullable
 class: INVALID_ARGUMENT
 args:
   - name: noJsonNotPrinted
-    type: Binary
+    type: FixtureNoJson
     nullable: true
   - name: noJsonValuePrinted
-    type: Binary
+    type: FixtureNoJson
     nullable: true
   - name: noJsonJsonPrinted
-    type: FixtureJsonPrinted
+    type: FixtureNoJsonJsonPrinted
     nullable: true
   - name: noJsonCodePrinted
-    type: Json
+    type: FixtureNoJsonCodePrinted
     nullable: true
   - name: jsonValuePrinted
-    type: InviteTokenType
+    type: FixtureJson
     nullable: true
   - name: jsonCodePrinted
-    type: TokenType
+    type: FixtureJsonCodePrinted
     nullable: true
 description: >-
   Printed: {noJsonValuePrinted}, {noJsonJsonPrinted}, {noJsonCodePrinted}, {jsonValuePrinted}, {jsonCodePrinted}.

@@ -37,13 +37,13 @@ to_json(?ERR_NULLABLE_JSON(ErrorCtx, JsonNotPrinted, JsonJsonPrinted)) ->
         undefined ->
             null;
         _ ->
-            token_type:to_json(JsonNotPrinted)
+            fixture:to_json(JsonNotPrinted)
     end,
     JsonJsonPrintedJson = case JsonJsonPrinted of
         undefined ->
             null;
         _ ->
-            erlang:atom_to_binary(JsonJsonPrinted, utf8)
+            fixture:to_json(JsonJsonPrinted)
     end,
 
     #{
@@ -71,13 +71,13 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_NULLABLE_JSON_ID}) ->
         null ->
             undefined;
         JsonNotPrintedJson ->
-            token_type:from_json(JsonNotPrintedJson)
+            fixture:from_json(JsonNotPrintedJson)
     end,
     JsonJsonPrinted = case maps:get(<<"jsonJsonPrinted">>, DetailsJson, null) of
         null ->
             undefined;
         JsonJsonPrintedJson ->
-            erlang:binary_to_existing_atom(JsonJsonPrintedJson, utf8)
+            fixture:from_json(JsonJsonPrintedJson)
     end,
 
     ?ERR_NULLABLE_JSON(ErrorCtx, JsonNotPrinted, JsonJsonPrinted).
