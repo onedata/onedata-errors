@@ -157,6 +157,9 @@ def test_hint_goes_to_json_next_to_description(tmp_path: Path) -> None:
         ("http_code: 400\n", "has no 'class'"),
         ("class: UNAVAILABLE\nhint: Retry {operation}.\n", "no placeholders"),
         ("class: UNAVAILABLE\nfrozen: yes please\n", "'frozen'"),
+        ("class: UNAVAILABLE\nx-erl-to_json:\n", "'x-erl-to_json'.*no Erlang code"),
+        ("class: UNAVAILABLE\nx-erl-from_json: ' '\n", "'x-erl-from_json'.*no Erlang code"),
+        ("class: UNAVAILABLE\nx-erl-to_errno:\n", "'x-erl-to_errno'.*no Erlang code"),
     ],
 )
 def test_invalid_definition_is_refused(definition: str, message: str, tmp_path: Path) -> None:

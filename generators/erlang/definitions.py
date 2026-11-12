@@ -173,6 +173,7 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
 
     yaml_data = _read_yaml_file(yaml_definition_path)
     error_name = _extract_error_name(yaml_definition_path)
+    _check_erlang_hooks(yaml_data, yaml_definition_path)
     try:
         args = [_load_arg(arg) for arg in yaml_data.get("args", [])]
     except ValueError as e:
@@ -214,6 +215,14 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
         hint=_load_hint(yaml_data, yaml_definition_path),
         frozen=_load_frozen(yaml_data, yaml_definition_path),
     )
+
+
+def _check_erlang_hooks(yaml_data: dict[str, Any], path: str) -> None:
+    # the checks read a hook by its key and the generator by its value, so an empty one
+    # would pass the checks as Erlang code and be generated as if absent
+    for key in ("x-erl-to_json", "x-erl-from_json", "x-erl-to_errno"):
+        if key in yaml_data and not (isinstance(yaml_data[key], str) and yaml_data[key].strip()):
+            raise ValueError(f"'{key}' in {path} holds no Erlang code")
 
 
 def _load_arg(arg_yaml: dict[str, Any]) -> ErrorArg:
