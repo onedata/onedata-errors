@@ -13,12 +13,14 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 from pathlib import Path
 
 import pytest
+import yaml
 
 from generators.erlang import gen_erl
 from generators.erlang.arg_types import ARG_TYPES, ArgType
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 EXPECTED_DIR = GOLDEN_DIR / "expected"
+ALL_TYPES_DEFINITION = GOLDEN_DIR / "definitions" / "types" / "all_types.yaml"
 
 # no real type is without JSON code and prints its JSON form
 FIXTURE_JSON_PRINTED = ArgType(fmt="~ts", to_print="{json}")
@@ -41,6 +43,13 @@ def test_generated_modules_match_expected(
     assert sorted(generated) == sorted(expected)
     for path, text in generated.items():
         assert text == expected[path], path
+
+
+def test_definition_of_all_types_has_an_argument_of_each_type() -> None:
+    # the code of a type left out there is in no expected module
+    definition = yaml.safe_load(ALL_TYPES_DEFINITION.read_text(encoding="utf-8"))
+
+    assert {arg["type"] for arg in definition["args"]} == set(ARG_TYPES)
 
 
 def test_update_removes_module_no_longer_generated(tmp_path: Path) -> None:
