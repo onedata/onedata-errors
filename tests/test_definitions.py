@@ -233,6 +233,45 @@ def test_definition_without_its_required_parts_is_refused(
     assert "took_too_long.yaml" in str(refusal.value)
 
 
+_MACROS = "x-erl-headers:\n  macros:\n    - alias: limit\n"
+
+
+@pytest.mark.parametrize(
+    ("definition", "message"),
+    [
+        ("class: [UNAVAILABLE]\n", "'class' in .* must be text"),
+        ("class: UNAVAILABLE\nhint: 5\n", "'hint' in .* must be text"),
+        ("class: UNAVAILABLE\nhint: [Retry.]\n", "'hint' in .* must be text"),
+        ("class: UNAVAILABLE\nerrno: [EIO]\nreason: Because.\n", "'errno' in .* must be text"),
+        ("class: UNAVAILABLE\nerrno: EIO\nreason: [Because.]\n", "'reason' in .* must be text"),
+        ("class: UNAVAILABLE\nhttp_code: [500]\nreason: Because.\n", "'http_code' in .* must"),
+        ("class: UNAVAILABLE\nhttp_code: true\nreason: Because.\n", "'http_code' in .* must"),
+        ("class: UNAVAILABLE\nhttp_code: 404.0\nreason: Because.\n", "must be an integer"),
+        ("class: UNAVAILABLE\ndeprecated: 'no'\n", "'deprecated' in .* must be true or false"),
+        (
+            "class: UNAVAILABLE\nx-erl-headers:\n  include: validation.hrl\n",
+            "'include' of 'x-erl-headers' must be a list",
+        ),
+        (
+            "class: UNAVAILABLE\nx-erl-headers:\n  macros: {alias: limit}\n",
+            "'macros' of 'x-erl-headers' must be a list",
+        ),
+        (
+            "class: UNAVAILABLE\n" + _MACROS + "      ref: 5\n",
+            "'ref' of a macro of 'x-erl-headers' must be text",
+        ),
+    ],
+)
+def test_value_of_another_kind_is_refused_with_its_file(
+    definition: str, message: str, tmp_path: Path
+) -> None:
+    definitions_dir = _write_definition(tmp_path, definition + "description: Took long.\n")
+
+    with pytest.raises(ValueError, match=message) as refusal:
+        load_definitions(definitions_dir)
+    assert "took_too_long.yaml" in str(refusal.value)
+
+
 def test_description_of_definition_with_custom_to_json_may_be_null(tmp_path: Path) -> None:
     definitions_dir = _write_definition(
         tmp_path,

@@ -314,6 +314,17 @@ def _check_structure(yaml_data: Any, path: str) -> None:
         raise ValueError(f"'id' in {path} must be text")
     if not isinstance(yaml_data.get("args", []), list):
         raise ValueError(f"'args' in {path} must be a list")
+    # a value of another kind would end in a TypeError without the file, or pass unchecked
+    for key in ("class", "errno", "hint", "reason"):
+        if yaml_data.get(key) is not None and not isinstance(yaml_data[key], str):
+            raise ValueError(f"'{key}' in {path} must be text")
+    http_code = yaml_data.get("http_code")
+    if http_code is not None and (
+        isinstance(http_code, bool) or not isinstance(http_code, (int, str))
+    ):
+        raise ValueError(f"'http_code' in {path} must be an integer, or Erlang code as text")
+    if not isinstance(yaml_data.get("deprecated", False), bool):
+        raise ValueError(f"'deprecated' in {path} must be true or false")
 
 
 def _check_keys(data: dict[str, Any], allowed: frozenset[str], where: str) -> None:
@@ -505,7 +516,13 @@ def _load_error_ctx(yaml_data: dict) -> OdErrorCtx:
             raise ValueError("'x-erl-headers' is not a map of keys")
         _check_keys(headers, HEADERS_KEYS, "in 'x-erl-headers'")
         includes = headers.get("include", [])
-        macros = [_load_macro(macro_yaml) for macro_yaml in headers.get("macros", [])]
+        # a single file as text would give an -include line per character
+        if not isinstance(includes, list) or not all(isinstance(hrl, str) for hrl in includes):
+            raise ValueError("'include' of 'x-erl-headers' must be a list of header files")
+        macros_yaml = headers.get("macros", [])
+        if not isinstance(macros_yaml, list):
+            raise ValueError("'macros' of 'x-erl-headers' must be a list")
+        macros = [_load_macro(macro_yaml) for macro_yaml in macros_yaml]
 
     return OdErrorCtx(includes=includes, macros=macros)
 
@@ -516,6 +533,9 @@ def _load_macro(macro_yaml: Any) -> MacroRef:
     for key in ("alias", "ref"):
         if key not in macro_yaml:
             raise ValueError(f"A macro of 'x-erl-headers' has no '{key}'")
+    for key in ("alias", "ref", "fmt_control_sequence"):
+        if key in macro_yaml and not isinstance(macro_yaml[key], str):
+            raise ValueError(f"'{key}' of a macro of 'x-erl-headers' must be text")
     _check_keys(macro_yaml, MACRO_KEYS, f"in macro '{macro_yaml['alias']}'")
     return MacroRef(
         alias=macro_yaml["alias"],
