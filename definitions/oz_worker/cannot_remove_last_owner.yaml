@@ -2,7 +2,7 @@ id: cannotRemoveLastOwner
 class: FAILED_PRECONDITION
 args:
   - name: entityType
-    type: Atom
+    type: GriEntityType
   - name: entityId
     type: Binary
 description: >-
