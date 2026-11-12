@@ -20,7 +20,7 @@ Clone the repository, or your fork of it when you plan a pull request; see
 - **[uv](https://docs.astral.sh/uv/)** — creates `.venv` with the
   dependencies.
 - **`git`** — the generator stamps the repository's commit into the
-  generated code, and writes `unknown` without it.
+  generated code, and writes `unknown` when git can't give the commit.
 
 ruff lints and formats the generator, mypy type-checks it, and pytest tests
 it, all through uv:
@@ -39,7 +39,7 @@ reads `definitions/` and writes to `generated/erlang/`, both relative to the
 working directory, which under `make` is the repository root.
 
 `make help` lists all targets. The tests check the error definitions, run the
-generator end to end, and, in the golden test, compare the error modules that it
+generator end to end, and, in the golden test, compare the files that it
 generates from the definitions in `tests/golden/` with the expected ones. A
 change to the generator's code also needs the checks of
 [Changing the Erlang generator](#changing-the-erlang-generator).
@@ -165,9 +165,9 @@ reading a log; see the
 - **The indicative and the active voice** — the system doesn't say "I".
 - **A nested error** (an argument of the type `OnedataError`) — its
   description comes after a colon and keeps its capital letter.
-- **A `nullable` argument in the description** — its type has to print as
-  text; see the [rules](docs/reference.md#a-definition) that the generator
-  checks.
+- **A `nullable` argument in the description** — its type can't be one that
+  the Erlang code prints as a number or a term; the
+  [rules](docs/reference.md#a-definition) that the generator checks list them.
 
 How the text goes into the YAML:
 
@@ -205,6 +205,10 @@ promises a client between versions. What that takes here:
   when the older services have it `nullable`. A `frozen` error changes
   neither: a test compares `tests/frozen_errors.yaml` with the definitions
   marked `frozen: true`.
+- **A new argument of a type printed as a number or a term stays out of the
+  description.** It has to be `nullable`, and the generator refuses an
+  argument of such a type in a description, unless the error builds its JSON
+  in `x-erl-to_json`; see [Writing the description](#writing-the-description).
 - **A change of an HTTP status code, an errno, a description, or a hint** that
   REST clients or applications on a Oneclient mount see is one for the release
   notes: describe it in the pull request. An HTTP status code that another
@@ -343,20 +347,19 @@ image, without uv, and that's Python 3.8. So:
 ### What the change does to the generated code
 
 Two checks show what a change does to the generated code. `make check` runs the
-golden test, `tests/test_golden.py`. It generates the error modules of the
-definitions in `tests/golden/definitions/`, compares them with the expected ones
-in `tests/golden/expected/`, and fails on any difference. When your change
-alters the error modules on purpose, write the expected ones anew; the diff of
+golden test, `tests/test_golden.py`. It generates the files from the
+definitions in `tests/golden/definitions/`, compares them with the expected
+ones in `tests/golden/expected/`, and fails on any difference. When your change
+alters the generated files on purpose, write the expected ones anew; the diff of
 `tests/golden/expected/` then shows what it alters:
 
 ```bash
 uv run pytest tests/test_golden.py --update-golden
 ```
 
-The before-and-after diff covers what the golden test doesn't: the other
-generated files, such as `errors.hrl` and `od_error.erl`, and the modules of
-the real definitions. It compares the whole output without your change and
-with it. For an uncommitted change:
+The before-and-after diff covers what the golden test doesn't: the files
+generated from the real definitions. It compares the whole output without your
+change and with it. For an uncommitted change:
 
 ```bash
 out=$(mktemp -d)
@@ -414,13 +417,16 @@ generator's types are the entries of `ARG_TYPES` in
    live in ctool, where the generated code runs.
 2. Add an argument of the type to
    `tests/golden/definitions/types/all_types.yaml`, with its placeholder in
-   the description, and write the expected modules anew:
+   the description, and write the expected files anew:
    `uv run pytest tests/test_golden.py --update-golden`. The diff of
    `tests/golden/expected/types/od_error_all_types.erl` shows the code that
-   the type generates. A test checks that the file has an argument of every
-   type.
+   the type generates; `errors.hrl` changes with it. A test checks that
+   `all_types.yaml` has an argument of every type.
 3. Add the type to the reference's table of
    [argument types](docs/reference.md#argument-types), with its JSON form.
+   When its `fmt_control_sequence` isn't `~ts`, add it also to the types
+   printed as a number or a term in the [rules](docs/reference.md#a-definition)
+   that the generator checks.
 4. Run the checks of [Changing the Erlang
    generator](#changing-the-erlang-generator).
 5. Commit, and [submit the change](#submitting-a-change); the team then
@@ -549,7 +555,10 @@ its way from a storage helper to Oneclient it passes the NIF,
       the reference's [table for
       `posix`](docs/reference.md#errors-partly-written-in-erlang). The file
       gives 400 to a code that it doesn't name, so add a clause when another
-      status fits the code better. The change then goes to ctool, with a row for
+      status fits the code better. A new code changes the expected
+      `errno.hrl`, `errors.erl`, and `od_error.erl` of the golden test: write
+      them anew with `uv run pytest tests/test_golden.py --update-golden`.
+      The change then goes to ctool, with a row for
       the code in `posix_http_code_test_/0` in `ctool/test/errors_tests.erl`;
       see [Taking a change to ctool](#taking-a-change-to-ctool).
 - [ ] The `Status.Code` enum in `clproto/proto/common_messages.proto`. An

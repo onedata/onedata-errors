@@ -20,7 +20,7 @@ source_modules:
   - ctool/src/automation/workflow_schema/atm_task_argument_value_builder.erl
   - ctool/src/utils/ip_utils.erl
 source_commits:
-  onedata-errors: e9d3642
+  onedata-errors: d42d587
   ctool: cc431355
 ---
 
@@ -138,14 +138,18 @@ than from the format. The generator refuses a definition that:
 - has an unknown `class`, `errno`, or argument type, or an `http_code` that has
   no macro *(Erlang)*;
 - has no `class`, unless its `http_code` is Erlang code, or has a `class` next
-  to an `http_code` that is Erlang code *(Erlang)*;
+  to an `http_code` that is Erlang code, or next to `x-erl-to_errno`
+  *(Erlang)*;
+- has an `x-erl-to_json`, `x-erl-from_json`, or `x-erl-to_errno` that holds no
+  Erlang code *(Erlang)*;
 - overrides a code without a `reason`, has a `reason` without an override, or
   overrides a code with the class's own;
 - has a `hint` with a brace, as in a `{placeholder}`, or a `hint` next to
   `x-erl-to_json` *(Erlang)*;
 - has a `frozen` that isn't `true` or `false`;
-- has an argument with `print_if_null` that isn't `nullable`, or a `nullable`
-  argument in the description whose type isn't printed as text: `Integer`,
+- has an argument with `print_if_null` that isn't `nullable`, or, without
+  `x-erl-to_json`, a `nullable` argument in the description whose type the
+  Erlang code prints as a number or a term rather than as a string: `Integer`,
   `ProviderSupportStage`, `StorageSupportStage` *(Erlang)*;
 - is a file in `definitions/` without the extension `.yaml`.
 

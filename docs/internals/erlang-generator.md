@@ -15,7 +15,7 @@ source_modules:
   - onedata-errors/generators/erlang/templates
   - ctool/scripts/generate_errors.sh
 source_commits:
-  onedata-errors: e9d3642
+  onedata-errors: d42d587
   ctool: cc431355
 ---
 
@@ -127,13 +127,18 @@ runs no tests.
 
 Each file is built from a template in `templates/` with `{name}` placeholders
 that the builder fills. Only the names that the builder gives are replaced, so
-the Erlang in a template keeps its braces as written. A name that the template
-lacks stops the generator with `ValueError: Template <file> has no {<name>}`.
+the Erlang in a template keeps its braces as written, except a `{name}` of
+lowercase letters and underscores, which is read as a placeholder: write a
+tuple of one atom with spaces, `{ ok }`. A name that the template lacks stops
+the generator with `ValueError: Template <file> has no {<name>}`, and a
+placeholder that the builder doesn't give stops it with `ValueError: Template
+<file> has {<name>}, which nothing fills`.
 
 `version` is the first eight characters of the repository's commit, from
-`git rev-parse HEAD`, or `unknown` without git. `od_error.erl` carries it, and
-the `ctx` of every generated error that the service raises reports it as
-`onedataErrorsRevision`.
+`git rev-parse HEAD`, or `unknown` when git can't give the commit: without git,
+or when git can't reach the repository's `.git`, as in a container that mounts
+a worktree alone. `od_error.erl` carries it, and the `ctx` of every generated
+error that the service raises reports it as `onedataErrorsRevision`.
 
 ## Argument types and their code
 
@@ -194,7 +199,7 @@ error's module, or adds to it:
 | `http_code` as Erlang code | `to_http_code/1`, as written; a number gives a clause that returns the number's macro |
 | `x-erl-to_errno` | `to_errno/1`, as written; without it, `to_errno/1` returns `{true, ?ERRNO}` for the error's errno, its class's or its override, and `false` for an error with none |
 | `x-erl-headers` | `include` gives an `-include` line per header; each alias of `macros` in the description prints the macro, with its `fmt_control_sequence`, `~ts` by default |
-| `deprecated` | none: the definition is dropped after the checks of its arguments and its class |
+| `deprecated` | none: the definition is dropped after the checks of its `x-erl-to_json`, `x-erl-from_json`, and `x-erl-to_errno`, each argument, and its class; the other rules aren't checked for it |
 
 The four `deprecated` errors are written by hand: their macros, such as
 `?ERROR_NOT_FOUND`, and their cases in `errors.erl` are in the templates, and
@@ -225,13 +230,14 @@ ctool keeps the files of the last generation, and the next build tries again.
 ## Tests
 
 <sub>source:
-`onedata-errors/tests/test_golden.py#test_generated_modules_match_expected`</sub>
+`onedata-errors/tests/test_golden.py#test_generated_files_match_expected`</sub>
 
 The golden test, which the [checks in
 CONTRIBUTING](../../CONTRIBUTING.md#changing-the-erlang-generator) run, compares
-the error modules generated from `tests/golden/definitions/` with
-`tests/golden/expected/`. `types/all_types.yaml` there holds an argument of
-every type. The definitions under `variants/` cover the ways in which an
+with `tests/golden/expected/` every file generated from
+`tests/golden/definitions/`: the error modules and the files that all errors
+share. In the definitions, `types/all_types.yaml` holds an argument of every
+type. The definitions under `variants/` cover the ways in which an
 argument's code can differ: its JSON form is the value as it is, or computed;
 and the description doesn't print it, prints the value, prints the JSON form, or
 prints what a computation gives.
