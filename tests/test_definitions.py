@@ -19,7 +19,6 @@ from generators.erlang.definitions import OdError, load_definitions
 from generators.erlang.od_error import http_code_type
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
 
 
 @pytest.fixture(scope="module")
@@ -59,21 +58,6 @@ def test_http_code_type_covers_all_known_codes() -> None:
 
     assert [int(code) for code in re.findall(r"\d+", spec)] == sorted(HTTP_CODE_TO_MACRO)
     assert spec.endswith(".")
-
-
-def test_description_is_given_unless_to_json_is_custom(od_errors: list[OdError]) -> None:
-    missing = [e.name for e in od_errors if not e.description and not e.to_json_impl]
-    assert not missing
-
-
-def test_description_placeholders_refer_to_args_or_macros(od_errors: list[OdError]) -> None:
-    unresolved = {}
-    for error in od_errors:
-        known = {arg.name for arg in error.args} | {macro.alias for macro in error.ctx.macros}
-        placeholders = set(PLACEHOLDER_RE.findall(error.description or ""))
-        if placeholders - known:
-            unresolved[error.name] = placeholders - known
-    assert not unresolved
 
 
 def test_frozen_errors_keep_their_id_and_details(od_errors: list[OdError]) -> None:
@@ -169,6 +153,41 @@ def test_hint_goes_to_json_next_to_description(tmp_path: Path) -> None:
         ("class: UNAVAILABLE\nx-erl-to_json:\n", "'x-erl-to_json'.*no Erlang code"),
         ("class: UNAVAILABLE\nx-erl-from_json: ' '\n", "'x-erl-from_json'.*no Erlang code"),
         ("class: UNAVAILABLE\nx-erl-to_errno:\n", "'x-erl-to_errno'.*no Erlang code"),
+        ("class: UNAVAILABLE\nargs: operation\n", r"'args' in .*took_too_long\.yaml"),
+        ("class: UNAVAILABLE\nhnit: Retry.\n", r"Unknown key 'hnit' in .*took_too_long\.yaml"),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: operation\n    type: Binary\n    nulable: true\n",
+            r"Unknown key 'nulable' in argument 'operation'\. .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: operation\n    type: Binary\n"
+            "    nullable: 'no'\n",
+            r"'nullable' of argument 'operation' .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: operation\n    type: Binary\n"
+            "    nullable: true\n    print_if_null: 5\n",
+            r"'print_if_null' of argument 'operation' .*took_too_long\.yaml",
+        ),
+        ("class: UNAVAILABLE\nargs:\n  - Binary\n", r"not a map .*took_too_long\.yaml"),
+        ("class: UNAVAILABLE\nargs:\n  - type: Binary\n", r"no 'name' .*took_too_long\.yaml"),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: operation\n",
+            r"'operation' has no 'type' .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nx-erl-headers:\n  includes: []\n",
+            r"Unknown key 'includes' in 'x-erl-headers'\. .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nx-erl-headers:\n  macros:\n    - alias: names\n",
+            r"no 'ref' .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nx-erl-headers:\n  macros:\n"
+            "    - alias: names\n      ref: '?NAMES'\n      fmt: '~ts'\n",
+            r"Unknown key 'fmt' in macro 'names'\. .*took_too_long\.yaml",
+        ),
     ],
 )
 def test_invalid_definition_is_refused(definition: str, message: str, tmp_path: Path) -> None:
@@ -176,6 +195,44 @@ def test_invalid_definition_is_refused(definition: str, message: str, tmp_path: 
 
     with pytest.raises(ValueError, match=message):
         load_definitions(definitions_dir)
+
+
+@pytest.mark.parametrize(
+    ("definition", "message"),
+    [
+        ("- id: tookTooLong\n", "holds no map of keys"),
+        ("class: UNAVAILABLE\ndescription: Took too long.\n", "has no 'id'"),
+        ("id: 5\nclass: UNAVAILABLE\ndescription: Took too long.\n", "'id' in .* must be text"),
+        ("id: tookTooLong\nclass: UNAVAILABLE\n", "has no 'description'"),
+        ("id: tookTooLong\nclass: UNAVAILABLE\ndescription:\n", "has no description"),
+        ("id: tookTooLong\nclass: UNAVAILABLE\ndescription: [a]\n", "must be text"),
+        (
+            "id: tookTooLong\nclass: UNAVAILABLE\ndescription: Took too long for {operation}.\n",
+            r"'\{operation\}' in the description in .*took_too_long\.yaml names no argument",
+        ),
+    ],
+)
+def test_definition_without_its_required_parts_is_refused(
+    definition: str, message: str, tmp_path: Path
+) -> None:
+    definitions_dir = tmp_path / "definitions" / "general"
+    definitions_dir.mkdir(parents=True)
+    (definitions_dir / "took_too_long.yaml").write_text(definition, encoding="utf-8")
+
+    with pytest.raises(ValueError, match=message) as refusal:
+        load_definitions(str(tmp_path / "definitions"))
+    assert "took_too_long.yaml" in str(refusal.value)
+
+
+def test_description_of_definition_with_custom_to_json_may_be_null(tmp_path: Path) -> None:
+    definitions_dir = _write_definition(
+        tmp_path,
+        "class: UNAVAILABLE\ndescription:\nx-erl-to_json: |\n  to_json(_) -> #{}.\n",
+    )
+
+    [group] = load_definitions(definitions_dir)
+
+    assert group.errors[0].description is None
 
 
 def test_unknown_http_code_names_the_definition(tmp_path: Path) -> None:
@@ -291,6 +348,20 @@ def test_tilde_in_description_is_escaped_in_format_string(tmp_path: Path) -> Non
     )
 
     assert '"Took ~~5 s for ~ts."' in module
+
+
+def test_braces_that_name_no_argument_are_printed_as_they_are(tmp_path: Path) -> None:
+    # only a {name} of an argument or a macro is a placeholder; other braces are text
+    module = _generate_module(
+        tmp_path,
+        "args:\n"
+        "  - name: operation\n"
+        "    type: Binary\n"
+        "description: Took too long for {operation} in {the queue}.\n"
+        "class: UNAVAILABLE\n",
+    )
+
+    assert '"Took too long for ~ts in {the queue}."' in module
 
 
 def test_version_is_unknown_without_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

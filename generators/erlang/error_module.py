@@ -6,12 +6,12 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 from .args_code import decode_arg, encode_arg
 from .constants import HTTP_CODE_TO_MACRO, INDENT
 from .definitions import OdError, OdErrorGroup, description_placeholders
-from .render import fill_template
+from .render import fill_template, substitute
 
 
 class FormatPlaceholders(NamedTuple):
@@ -49,10 +49,12 @@ def _generate_to_json_callback(od_error: OdError) -> str:
     if od_error.to_json_impl:
         return od_error.to_json_impl.strip()
 
-    fmt_info = _collect_format_placeholders(od_error)
+    # the loader leaves the description out only with x-erl-to_json
+    description = cast(str, od_error.description)
+    fmt_info = _collect_format_placeholders(od_error, description)
     encoding_tokens, details_tokens = _generate_encoding_and_details(od_error, fmt_info)
 
-    description_tokens = _generate_description_tokens(od_error.description, fmt_info)
+    description_tokens = _generate_description_tokens(description, fmt_info)
     hint_tokens: list[str] = []
     if od_error.hint:
         # the description stops being the last key of the map
@@ -75,8 +77,8 @@ def _generate_to_json_callback(od_error: OdError) -> str:
     )
 
 
-def _collect_format_placeholders(od_error: OdError) -> FormatPlaceholders:
-    fmt_placeholders = description_placeholders(od_error.description)
+def _collect_format_placeholders(od_error: OdError, description: str) -> FormatPlaceholders:
+    fmt_placeholders = description_placeholders(description)
     fmt_vars: dict[str, str] = {}
     control_sequences: dict[str, str] = {}
 
@@ -124,12 +126,9 @@ def _generate_description_tokens(
     if fmt_info.placeholders:
         # the description becomes an Erlang format string, where a bare ~ would start
         # a control sequence
-        fmt_str = (
-            description.replace("~", "~~")
-            .replace("\n", "\\n")
-            .format(**fmt_info.control_sequences)
-            .replace('"', '\\"')
-        )
+        fmt_str = substitute(
+            description.replace("~", "~~").replace("\n", "\\n"), fmt_info.control_sequences
+        ).replace('"', '\\"')
         fmt_vars = ", ".join(
             fmt_info.fmt_vars[placeholder] for placeholder in fmt_info.placeholders
         )
