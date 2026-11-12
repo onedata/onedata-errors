@@ -157,6 +157,15 @@ def test_hint_goes_to_json_next_to_description(tmp_path: Path) -> None:
         ("http_code: 400\n", "has no 'class'"),
         ("class: UNAVAILABLE\nhint: Retry {operation}.\n", "no placeholders"),
         ("class: UNAVAILABLE\nfrozen: yes please\n", "'frozen'"),
+        ("class: UNAVAILABLE\nerrno: ENOSUCH\nreason: Because.\n", "Invalid errno"),
+        (
+            "class: UNAVAILABLE\nx-erl-to_errno: |\n  to_errno(_) -> ?EIO.\n",
+            "both 'class' and Erlang code",
+        ),
+        (
+            "class: UNAVAILABLE\nhint: Retry.\nx-erl-to_json: |\n  to_json(_) -> #{}.\n",
+            "needs the generated to_json/1",
+        ),
         ("class: UNAVAILABLE\nx-erl-to_json:\n", "'x-erl-to_json'.*no Erlang code"),
         ("class: UNAVAILABLE\nx-erl-from_json: ' '\n", "'x-erl-from_json'.*no Erlang code"),
         ("class: UNAVAILABLE\nx-erl-to_errno:\n", "'x-erl-to_errno'.*no Erlang code"),
