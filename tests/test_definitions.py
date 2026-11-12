@@ -153,6 +153,8 @@ def test_hint_goes_to_json_next_to_description(tmp_path: Path) -> None:
         ("class: UNAVAILABLE\nx-erl-to_json:\n", "'x-erl-to_json'.*no Erlang code"),
         ("class: UNAVAILABLE\nx-erl-from_json: ' '\n", "'x-erl-from_json'.*no Erlang code"),
         ("class: UNAVAILABLE\nx-erl-to_errno:\n", "'x-erl-to_errno'.*no Erlang code"),
+        ("http_code: ''\n", "'http_code'.*no Erlang code"),
+        ("http_code: ' '\n", "'http_code'.*no Erlang code"),
         ("class: UNAVAILABLE\nargs: operation\n", r"'args' in .*took_too_long\.yaml"),
         ("class: UNAVAILABLE\nhnit: Retry.\n", r"Unknown key 'hnit' in .*took_too_long\.yaml"),
         (

@@ -340,6 +340,10 @@ def _check_erlang_hooks(yaml_data: dict[str, Any], path: str) -> None:
     for key in ("x-erl-to_json", "x-erl-from_json", "x-erl-to_errno"):
         if key in yaml_data and not (isinstance(yaml_data[key], str) and yaml_data[key].strip()):
             raise ValueError(f"'{key}' in {path} holds no Erlang code")
+    # an http_code as text is Erlang code, and a blank one would generate no to_http_code/1
+    http_code = yaml_data.get("http_code")
+    if isinstance(http_code, str) and not http_code.strip():
+        raise ValueError(f"'http_code' in {path} holds no Erlang code")
 
 
 def _load_arg(arg_yaml: Any) -> ErrorArg:
