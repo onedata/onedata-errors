@@ -176,18 +176,9 @@ def test_hint_goes_to_json_next_to_description(tmp_path: Path) -> None:
             r"'operation' has no 'type' .*took_too_long\.yaml",
         ),
         (
-            "class: UNAVAILABLE\nargs:\n  - name: errorCtx\n    type: Binary\n",
-            r"ErrorCtx, which the generated code uses .*took_too_long\.yaml",
-        ),
-        (
-            "class: UNAVAILABLE\nargs:\n  - name: key\n    type: Binary\n"
-            "  - name: keyJson\n    type: Binary\n",
-            r"'keyJson' gives the Erlang variable KeyJson, which argument 'key' uses",
-        ),
-        (
             "class: UNAVAILABLE\nargs:\n  - name: key\n    type: Binary\n"
             "  - name: key\n    type: Integer\n",
-            r"'key' gives the Erlang variable Key, which argument 'key' uses",
+            r"'key' is given twice in .*took_too_long\.yaml",
         ),
         (
             "class: UNAVAILABLE\nargs:\n  - name: storage_id\n    type: Binary\n",
@@ -438,6 +429,29 @@ def test_version_is_unknown_without_git(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setenv("PATH", str(tmp_path))
 
     assert gen_erl.read_version() == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        ("  - name: errorCtx\n    type: Binary\n", "ErrorCtx, which the generated code uses"),
+        (
+            "  - name: key\n    type: Binary\n  - name: keyJson\n    type: Binary\n",
+            "KeyJson, which argument 'key' uses",
+        ),
+    ],
+)
+def test_argument_whose_erlang_variable_clashes_is_refused(
+    args: str, message: str, tmp_path: Path
+) -> None:
+    # a limit of the Erlang generator, which the loader of the format doesn't know
+    definitions_dir = _write_definition(
+        tmp_path, f"class: UNAVAILABLE\ndescription: Took too long.\nargs:\n{args}"
+    )
+
+    load_definitions(definitions_dir)
+    with pytest.raises(ValueError, match=rf"took_too_long\.yaml gives .*{message}"):
+        gen_erl.generate(definitions_dir, "test")
 
 
 @pytest.mark.parametrize("subdir", ["missing", "empty"])

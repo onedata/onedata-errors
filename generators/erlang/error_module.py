@@ -6,13 +6,18 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-from typing import NamedTuple, cast
+from typing import Final, NamedTuple, cast
 
 from .arg_types import resolve
 from .args_code import decode_arg, encode_arg
 from .constants import HTTP_CODE_TO_MACRO, INDENT
 from .definitions import OdError, OdErrorGroup, description_placeholders
 from .render import fill_template, substitute
+
+# The Erlang variables that the code derives from an argument's name, and those it names
+# itself: two equal ones would clash in a module, which only ctool's compile would show
+ARG_VAR_SUFFIXES: Final = ("", "Json", "Print", "JsonTmp", "PrintTmp")
+GENERATED_VARS: Final = frozenset({"ErrorCtx", "ErrorCtxJson", "OdErrorJson", "DetailsJson"})
 
 
 class FormatPlaceholders(NamedTuple):
@@ -39,6 +44,7 @@ def _error_module(od_error: OdError) -> str:
     except ValueError as e:
         # the type alone doesn't say which definition names it
         raise ValueError(f"{e} in {od_error.path}") from e
+    _check_erlang_vars(od_error)
     includes = "\n".join(f'-include("{hrl}").' for hrl in od_error.ctx.includes)
 
     return fill_template(
@@ -83,6 +89,19 @@ def _generate_to_json_callback(od_error: OdError) -> str:
             f"{INDENT}}}.",
         ]
     )
+
+
+def _check_erlang_vars(od_error: OdError) -> None:
+    users = {var: "the generated code" for var in GENERATED_VARS}
+    for arg in od_error.args:
+        for suffix in ARG_VAR_SUFFIXES:
+            var = arg.erlang_var + suffix
+            if var in users:
+                raise ValueError(
+                    f"Argument '{arg.name}' in {od_error.path} gives the Erlang variable {var}, "
+                    f"which {users[var]} uses too"
+                )
+            users[var] = f"argument '{arg.name}'"
 
 
 def _check_printed_nullable_args(od_error: OdError, printed: list[str]) -> None:
