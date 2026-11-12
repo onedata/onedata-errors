@@ -8,6 +8,7 @@ source_modules:
   - onedata-errors/generators/erlang/arg_types.py
   - onedata-errors/generators/erlang/args_code.py
   - onedata-errors/generators/erlang/error_module.py
+  - onedata-errors/generators/erlang/headers.py
   - onedata-errors/generators/erlang/render.py
   - onedata-errors/generators/erlang/templates
   - ctool/src/auth/aai.erl
