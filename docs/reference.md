@@ -22,7 +22,7 @@ source_modules:
   - ctool/src/automation/workflow_schema/atm_task_argument_value_builder.erl
   - ctool/src/utils/ip_utils.erl
 source_commits:
-  onedata-errors: fbb4783
+  onedata-errors: 9493724
   ctool: d5abc9f0
 ---
 
@@ -165,10 +165,11 @@ It also refuses a definition that breaks a limit of its own, one that:
 - has an `http_code` that has no macro;
 - has no `class`, unless its `http_code` is Erlang code, or has a `class` next
   to an `http_code` that is Erlang code, or next to `x-erl-to_errno`;
-- has an `x-erl-to_json`, `x-erl-from_json`, or `x-erl-to_errno` that holds no
-  Erlang code, or an `x-erl-headers` of a shape other than the one that
-  CONTRIBUTING's [Erlang-specific keys](../CONTRIBUTING.md#erlang-specific-keys)
-  shows, where `include` and `macros` are each optional;
+- has an `x-erl-to_json`, `x-erl-from_json`, or `x-erl-to_errno` that isn't
+  text or is blank, an `http_code` given as blank text, or an `x-erl-headers`
+  of a shape other than the one that CONTRIBUTING's
+  [Erlang-specific keys](../CONTRIBUTING.md#erlang-specific-keys) shows, where
+  `include` and `macros` are each optional;
 - has a `deprecated` that isn't `true` or `false`;
 - has a `hint` next to `x-erl-to_json`, or a `null` description without
   `x-erl-to_json`;

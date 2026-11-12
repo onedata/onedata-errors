@@ -15,7 +15,7 @@ source_modules:
   - onedata-errors/generators/erlang/templates
   - ctool/scripts/generate_errors.sh
 source_commits:
-  onedata-errors: fbb4783
+  onedata-errors: 9493724
   ctool: d5abc9f0
 ---
 
@@ -247,7 +247,7 @@ error's module, or adds to it:
 | `http_code` as Erlang code | `to_http_code/1`, as written; a number gives a clause that returns the number's macro |
 | `x-erl-to_errno` | `to_errno/1`, as written; without it, `to_errno/1` returns `{true, ?ERRNO}` for the error's errno, its class's or its override, and `false` for an error with none |
 | `x-erl-headers` | `include` gives an `-include` line per header; each alias of `macros` in the description prints the macro, with its `fmt_control_sequence`, `~ts` by default |
-| `deprecated` | none: the definition is dropped after these checks: its keys and the kinds of their values; each argument; its class; its `x-erl-to_json`, `x-erl-from_json`, `x-erl-to_errno`, and `x-erl-headers`. The other rules aren't checked for it |
+| `deprecated` | none: the definition is dropped after these checks: its keys and the kinds of their values; each argument; its class; its `x-erl-to_json`, `x-erl-from_json`, `x-erl-to_errno`, and `x-erl-headers`; a blank `http_code` given as text. The other rules aren't checked for it |
 
 The four `deprecated` errors are written by hand: their macros, such as
 `?ERROR_NOT_FOUND`, and their cases in `errors.erl` are in the templates, and
