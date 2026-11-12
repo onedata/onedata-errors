@@ -56,7 +56,7 @@ to_json(?ERR_PRINT_IF_NULL(ErrorCtx, NoJsonValuePrinted, NoJsonJsonPrinted, NoJs
         undefined ->
             {null, <<"nothing">>};
         _ ->
-            JsonValuePrintedJsonTmp = support_stage:serialize(provider, JsonValuePrinted),
+            JsonValuePrintedJsonTmp = token_type:invite_type_to_str(JsonValuePrinted),
             {JsonValuePrintedJsonTmp, JsonValuePrinted}
     end,
     {JsonJsonPrintedJson, JsonJsonPrintedPrint} = case JsonJsonPrinted of
@@ -87,7 +87,7 @@ to_json(?ERR_PRINT_IF_NULL(ErrorCtx, NoJsonValuePrinted, NoJsonJsonPrinted, NoJs
             <<"jsonCodePrinted">> => JsonCodePrintedJson
         },
         <<"description">> => od_error:format_description(
-            "Printed: ~ts, ~ts, ~ts, ~w, ~ts, ~ts.",
+            "Printed: ~ts, ~ts, ~ts, ~ts, ~ts, ~ts.",
             [NoJsonValuePrintedPrint, NoJsonJsonPrintedPrint, NoJsonCodePrintedPrint, JsonValuePrintedPrint, JsonJsonPrintedPrint, JsonCodePrintedPrint]
         )
     }.
@@ -107,7 +107,7 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_PRINT_IF_NULL_ID}) ->
         null ->
             undefined;
         JsonValuePrintedJson ->
-            support_stage:deserialize(provider, JsonValuePrintedJson)
+            token_type:invite_type_from_str(JsonValuePrintedJson)
     end,
     JsonJsonPrinted = case maps:get(<<"jsonJsonPrinted">>, DetailsJson, null) of
         null ->

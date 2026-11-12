@@ -6,12 +6,11 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-import re
 from typing import NamedTuple
 
 from .args_code import decode_arg, encode_arg
 from .constants import HTTP_CODE_TO_MACRO, INDENT
-from .definitions import OdError, OdErrorGroup
+from .definitions import OdError, OdErrorGroup, description_placeholders
 from .render import fill_template
 
 
@@ -77,7 +76,7 @@ def _generate_to_json_callback(od_error: OdError) -> str:
 
 
 def _collect_format_placeholders(od_error: OdError) -> FormatPlaceholders:
-    fmt_placeholders = re.findall(r"\{(\w+)\}", od_error.description)
+    fmt_placeholders = description_placeholders(od_error.description)
     fmt_vars: dict[str, str] = {}
     control_sequences: dict[str, str] = {}
 

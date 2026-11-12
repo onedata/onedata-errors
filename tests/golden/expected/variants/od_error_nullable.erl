@@ -47,7 +47,7 @@ to_json(?ERR_NULLABLE(ErrorCtx, NoJsonNotPrinted, NoJsonValuePrinted, NoJsonJson
         undefined ->
             {null, null};
         _ ->
-            JsonValuePrintedJsonTmp = support_stage:serialize(provider, JsonValuePrinted),
+            JsonValuePrintedJsonTmp = token_type:invite_type_to_str(JsonValuePrinted),
             {JsonValuePrintedJsonTmp, JsonValuePrinted}
     end,
     {JsonCodePrintedJson, JsonCodePrintedPrint} = case JsonCodePrinted of
@@ -71,7 +71,7 @@ to_json(?ERR_NULLABLE(ErrorCtx, NoJsonNotPrinted, NoJsonValuePrinted, NoJsonJson
             <<"jsonCodePrinted">> => JsonCodePrintedJson
         },
         <<"description">> => od_error:format_description(
-            "Printed: ~ts, ~ts, ~ts, ~w, ~ts.",
+            "Printed: ~ts, ~ts, ~ts, ~ts, ~ts.",
             [NoJsonValuePrintedJson, NoJsonJsonPrintedJson, NoJsonCodePrintedPrint, JsonValuePrintedPrint, JsonCodePrintedPrint]
         )
     }.
@@ -92,7 +92,7 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_NULLABLE_ID}) ->
         null ->
             undefined;
         JsonValuePrintedJson ->
-            support_stage:deserialize(provider, JsonValuePrintedJson)
+            token_type:invite_type_from_str(JsonValuePrintedJson)
     end,
     JsonCodePrinted = case maps:get(<<"jsonCodePrinted">>, DetailsJson, null) of
         null ->

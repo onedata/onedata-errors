@@ -391,8 +391,10 @@ How the text goes into the YAML:
 - Use `|-` for a description of several lines: it keeps the newlines.
 - A value goes into the text as its argument's type prints it, by the type's
   `to_print` and `fmt_control_sequence`; a null value of a nullable argument
-  prints the argument's `print_if_null`. See
-  [Argument types](#argument-types).
+  prints the argument's `print_if_null`, or `null` without one. A nullable
+  argument that the description prints needs a type whose
+  `fmt_control_sequence` is `~ts`: the null prints with it too, and the
+  generator refuses any other. See [Argument types](#argument-types).
 
 ## Writing a hint
 

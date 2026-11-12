@@ -14,7 +14,7 @@ args:
     type: Json
     nullable: true
   - name: jsonValuePrinted
-    type: ProviderSupportStage
+    type: InviteTokenType
     nullable: true
   - name: jsonCodePrinted
     type: TokenType

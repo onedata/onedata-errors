@@ -176,6 +176,40 @@ def test_unknown_http_code_names_the_definition(tmp_path: Path) -> None:
         load_definitions(definitions_dir)
 
 
+@pytest.mark.parametrize("arg_type", ["Integer", "ProviderSupportStage"])
+def test_printed_nullable_argument_needs_a_type_printed_with_ts(
+    arg_type: str, tmp_path: Path
+) -> None:
+    definitions_dir = _write_definition(
+        tmp_path,
+        "class: INVALID_ARGUMENT\n"
+        f"args:\n  - name: limit\n    type: {arg_type}\n    nullable: true\n"
+        "description: Over {limit}.\n",
+    )
+
+    with pytest.raises(ValueError, match=r"'limit'.*took_too_long\.yaml"):
+        load_definitions(definitions_dir)
+
+
+@pytest.mark.parametrize(
+    "definition_end",
+    [
+        "description: Over the limit.\n",
+        "description: Over {limit}.\nx-erl-to_json: |\n  to_json(_) -> #{}.\n",
+    ],
+)
+def test_nullable_argument_not_printed_by_generated_code_takes_any_type(
+    definition_end: str, tmp_path: Path
+) -> None:
+    definitions_dir = _write_definition(
+        tmp_path,
+        "class: INVALID_ARGUMENT\n"
+        "args:\n  - name: limit\n    type: Integer\n    nullable: true\n" + definition_end,
+    )
+
+    load_definitions(definitions_dir)
+
+
 def test_generator_emits_module_per_error(od_errors: list[OdError]) -> None:
     files = gen_erl.generate(str(REPO_ROOT / "definitions"), "test")
 

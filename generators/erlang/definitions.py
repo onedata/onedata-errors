@@ -7,6 +7,7 @@ __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
 import os
+import re
 from typing import Any, NamedTuple, cast
 
 import yaml
@@ -193,6 +194,9 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
         return None
 
     http_code, errno = _resolve_http_code_and_errno(yaml_data, yaml_definition_path)
+    # only the generated to_json/1 prints the description
+    if "x-erl-to_json" not in yaml_data:
+        _check_printed_nullable_args(args, yaml_data.get("description"), yaml_definition_path)
 
     return OdError(
         name=error_name,
@@ -226,6 +230,24 @@ def _load_arg(arg_yaml: dict[str, Any]) -> ErrorArg:
         nullable=nullable,
         print_if_null=print_if_null,
     )
+
+
+def description_placeholders(description: str) -> list[str]:
+    """Return the names in braces in a description, in their order."""
+    return re.findall(r"\{(\w+)\}", description)
+
+
+def _check_printed_nullable_args(args: list[ErrorArg], description: str | None, path: str) -> None:
+    if description is None:
+        return
+    # a null prints with the type's control sequence too: as bytes under ~w, a crash under ~B
+    printed = set(description_placeholders(description))
+    for arg in args:
+        if arg.nullable and arg.name in printed and arg.type.fmt_control_sequence != "~ts":
+            raise ValueError(
+                f"Argument '{arg.name}' in {path} is nullable and printed in the description, "
+                f"which requires a type printed with ~ts, not {arg.type.fmt_control_sequence}"
+            )
 
 
 def _resolve_http_code_and_errno(
