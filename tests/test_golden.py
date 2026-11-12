@@ -43,6 +43,14 @@ def test_generated_modules_match_expected(
         assert text == expected[path], path
 
 
+def test_update_removes_module_no_longer_generated(tmp_path: Path) -> None:
+    _write_modules(tmp_path, {"variants/od_error_old.erl": "old"})
+
+    _write_modules(tmp_path, {"variants/od_error_new.erl": "new"})
+
+    assert _read_modules(tmp_path) == {"variants/od_error_new.erl": "new"}
+
+
 def _read_modules(root: Path) -> dict[str, str]:
     return {
         path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")
@@ -51,6 +59,8 @@ def _read_modules(root: Path) -> dict[str, str]:
 
 
 def _write_modules(root: Path, modules: dict[str, str]) -> None:
+    for stale in root.rglob("*.erl"):
+        stale.unlink()
     for path, text in modules.items():
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
