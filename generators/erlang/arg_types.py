@@ -6,8 +6,15 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
+import re
 from dataclasses import dataclass
 from typing import Final
+
+_VALUE: Final = "{value}"
+_JSON: Final = "{json}"
+_PLACEHOLDER_RE: Final = re.compile(r"\{(\w+)\}")
+# a misspelt placeholder would stay in the Erlang as it is, unnoticed until ctool compiles it
+_PLACEHOLDERS: Final = {"to_json": {"value"}, "from_json": {"json"}, "to_print": {"value", "json"}}
 
 
 @dataclass(frozen=True)
@@ -26,9 +33,37 @@ class ArgType:
     """
 
     fmt_control_sequence: str = "~w"
-    to_json: str = "{value}"
-    from_json: str = "{json}"
-    to_print: str = "{value}"
+    to_json: str = _VALUE
+    from_json: str = _JSON
+    to_print: str = _VALUE
+
+    def __post_init__(self) -> None:
+        for field_name, allowed in _PLACEHOLDERS.items():
+            expression = getattr(self, field_name)
+            used = set(_PLACEHOLDER_RE.findall(expression))
+            if not used or not used <= allowed:
+                names = ", ".join("{" + name + "}" for name in sorted(allowed))
+                raise ValueError(f"{field_name} {expression!r} must use {names} and no other")
+
+    @property
+    def has_to_json_code(self) -> bool:
+        """Whether the JSON form differs from the value, so that encoding generates code."""
+        return self.to_json != _VALUE
+
+    @property
+    def has_from_json_code(self) -> bool:
+        """Whether decoding the JSON form generates code."""
+        return self.from_json != _JSON
+
+    @property
+    def prints_value(self) -> bool:
+        """Whether the description prints the value as it is."""
+        return self.to_print == _VALUE
+
+    @property
+    def prints_json(self) -> bool:
+        """Whether the description prints the JSON form as it is."""
+        return self.to_print == _JSON
 
 
 _CSV: Final[str] = "od_error:format_csv({json})"

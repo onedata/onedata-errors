@@ -12,9 +12,6 @@ from .constants import INDENT
 from .definitions import ErrorArg
 from .render import substitute
 
-_VALUE = "{value}"
-_JSON = "{json}"
-
 
 class ArgEncoding(NamedTuple):
     """The lines that encode an argument, and the variables holding its JSON and printed forms.
@@ -52,7 +49,7 @@ def decode_arg(arg: ErrorArg, *, details_var: str) -> list[str]:
     default = ", null" if arg.nullable else ""
     get_json = f'maps:get(<<"{arg.name}">>, {details_var}{default})'
 
-    if arg.type.from_json == _JSON:
+    if not arg.type.has_from_json_code:
         if arg.nullable:
             return [f"{INDENT}{var} = utils:null_to_undefined({get_json}),\n"]
         return [f"{INDENT}{var} = {get_json},\n"]
@@ -78,11 +75,11 @@ def _encode_nullable_arg(arg: ErrorArg, *, printed: bool) -> ArgEncoding:
     # form is the JSON one, a single variable holds both
     var = arg.erlang_var
     json_var = f"{var}Json"
-    has_json_code = arg.type.to_json != _VALUE
+    has_json_code = arg.type.has_to_json_code
     prints_own_form = printed and (
-        arg.type.to_print not in (_VALUE, _JSON)
+        not (arg.type.prints_value or arg.type.prints_json)
         or arg.print_if_null is not None
-        or (arg.type.to_print == _VALUE and has_json_code)
+        or (arg.type.prints_value and has_json_code)
     )
 
     if prints_own_form:
@@ -126,7 +123,7 @@ def _encode_nullable_arg_with_print(arg: ErrorArg) -> ArgEncoding:
 
 
 def _encode_to_json(arg: ErrorArg, *, assign_to: str, indent_level: int) -> tuple[list[str], str]:
-    if arg.type.to_json == _VALUE:
+    if not arg.type.has_to_json_code:
         return [], arg.erlang_var
     lines = _expression(
         arg.type.to_json,
@@ -140,9 +137,9 @@ def _encode_to_json(arg: ErrorArg, *, assign_to: str, indent_level: int) -> tupl
 def _encode_to_print(
     arg: ErrorArg, *, json_var: str, assign_to: str, indent_level: int
 ) -> tuple[list[str], str]:
-    if arg.type.to_print == _VALUE:
+    if arg.type.prints_value:
         return [], arg.erlang_var
-    if arg.type.to_print == _JSON:
+    if arg.type.prints_json:
         return [], json_var
     lines = _expression(
         arg.type.to_print,
