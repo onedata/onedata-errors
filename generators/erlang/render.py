@@ -13,13 +13,15 @@ from .constants import INDENT
 
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 MAX_LINE_LENGTH = 80
+# the Erlang of the templates has no lowercase word alone in braces
+TEMPLATE_PLACEHOLDER_RE = re.compile(r"\{([a-z_]+)\}")
 
 
 def fill_template(name: str, **values: str) -> str:
     """Return the template `name` of `templates/` with each `{key}` of `values` replaced.
 
     Raises:
-        ValueError: The template lacks one of the keys.
+        ValueError: The template lacks one of the keys, or has a placeholder that none fills.
     """
     with open(os.path.join(TEMPLATES_DIR, name), encoding="utf-8") as f:
         template = f.read()
@@ -27,6 +29,10 @@ def fill_template(name: str, **values: str) -> str:
     if missing:
         placeholders = ", ".join("{" + key + "}" for key in missing)
         raise ValueError(f"Template {name} has no {placeholders}")
+    unfilled = sorted(set(TEMPLATE_PLACEHOLDER_RE.findall(template)) - values.keys())
+    if unfilled:
+        placeholders = ", ".join("{" + key + "}" for key in unfilled)
+        raise ValueError(f"Template {name} has {placeholders}, which nothing fills")
     return substitute(template, values)
 
 

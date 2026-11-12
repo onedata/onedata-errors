@@ -16,6 +16,13 @@ def test_template_without_a_given_key_stops_the_generator() -> None:
         fill_template("errno.hrl.template", errno_macros="", errno_alias_macros="", nothing="")
 
 
+def test_placeholder_without_a_value_stops_the_generator() -> None:
+    with pytest.raises(
+        ValueError, match=r"errno\.hrl\.template has \{errno_alias_macros\}, which nothing fills"
+    ):
+        fill_template("errno.hrl.template", errno_macros="")
+
+
 def test_erlang_braces_stay_as_written() -> None:
     assert substitute("{error, {key}}", {"key": "Reason"}) == "{error, Reason}"
 
