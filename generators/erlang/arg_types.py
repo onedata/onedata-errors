@@ -163,11 +163,6 @@ end""",
         from_json="errors:from_json({json})",
         to_print='maps:get(<<"description">>, {json})',
     ),
-    "Path": ArgType(
-        fmt_control_sequence="~ts",
-        to_json="str_utils:to_binary(filename:flatten({value}))",
-        to_print="{json}",
-    ),
     "ProviderSupportStage": ArgType(
         to_json="support_stage:serialize(provider, {value})",
         from_json="support_stage:deserialize(provider, {json})",

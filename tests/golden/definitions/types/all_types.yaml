@@ -31,8 +31,6 @@ args:
     type: MetricConfig
   - name: onedataError
     type: OnedataError
-  - name: path
-    type: Path
   - name: providerSupportStage
     type: ProviderSupportStage
   - name: storageSupportStage
@@ -44,4 +42,4 @@ args:
   - name: unverifiedCaveat
     type: UnverifiedCaveat
 description: >-
-  Every type: {aaiService}, {aaiSubject}, {atmDataType}, {atmStoreType}, {atmTaskArgumentValueBuilderType}, {atom}, {binary}, {dnsServer}, {errno}, {griEntityType}, {integer}, {inviteTokenType}, {json}, {metricConfig}, {onedataError}, {path}, {providerSupportStage}, {storageSupportStage}, {tokenType}, {tscLayout}, {unverifiedCaveat}.
+  Every type: {aaiService}, {aaiSubject}, {atmDataType}, {atmStoreType}, {atmTaskArgumentValueBuilderType}, {atom}, {binary}, {dnsServer}, {errno}, {griEntityType}, {integer}, {inviteTokenType}, {json}, {metricConfig}, {onedataError}, {providerSupportStage}, {storageSupportStage}, {tokenType}, {tscLayout}, {unverifiedCaveat}.

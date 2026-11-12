@@ -32,7 +32,7 @@
 
 
 -spec to_json(t()) -> json_utils:json_map().
-to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat)) ->
+to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat)) ->
     AaiServiceJson = aai:service_to_json(AaiService),
     AaiServicePrint = aai:service_to_printable(AaiService),
     AaiSubjectJson = aai:subject_to_json(AaiSubject),
@@ -55,7 +55,6 @@ to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreTy
     MetricConfigPrint = metric_config:to_binary(MetricConfig),
     OnedataErrorJson = errors:to_json(OnedataError),
     OnedataErrorPrint = maps:get(<<"description">>, OnedataErrorJson),
-    PathJson = str_utils:to_binary(filename:flatten(Path)),
     ProviderSupportStageJson = support_stage:serialize(provider, ProviderSupportStage),
     StorageSupportStageJson = support_stage:serialize(storage, StorageSupportStage),
     TokenTypeJson = token_type:to_json(TokenType),
@@ -85,7 +84,6 @@ to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreTy
             <<"json">> => Json,
             <<"metricConfig">> => MetricConfigJson,
             <<"onedataError">> => OnedataErrorJson,
-            <<"path">> => PathJson,
             <<"providerSupportStage">> => ProviderSupportStageJson,
             <<"storageSupportStage">> => StorageSupportStageJson,
             <<"tokenType">> => TokenTypeJson,
@@ -93,8 +91,8 @@ to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreTy
             <<"unverifiedCaveat">> => UnverifiedCaveatJson
         },
         <<"description">> => od_error:format_description(
-            "Every type: ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~B, ~ts, ~ts, ~ts, ~ts, ~ts, ~w, ~w, ~ts, ~ts, ~ts.",
-            [AaiServicePrint, AaiSubjectPrint, AtmDataTypeJson, AtmStoreTypeJson, AtmTaskArgumentValueBuilderTypeJson, AtomJson, Binary, DnsServerJson, ErrnoJson, GriEntityTypeJson, Integer, InviteTokenType, JsonPrint, MetricConfigPrint, OnedataErrorPrint, PathJson, ProviderSupportStage, StorageSupportStage, TokenTypePrint, TscLayoutPrint, UnverifiedCaveatPrint]
+            "Every type: ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~B, ~ts, ~ts, ~ts, ~ts, ~w, ~w, ~ts, ~ts, ~ts.",
+            [AaiServicePrint, AaiSubjectPrint, AtmDataTypeJson, AtmStoreTypeJson, AtmTaskArgumentValueBuilderTypeJson, AtomJson, Binary, DnsServerJson, ErrnoJson, GriEntityTypeJson, Integer, InviteTokenType, JsonPrint, MetricConfigPrint, OnedataErrorPrint, ProviderSupportStage, StorageSupportStage, TokenTypePrint, TscLayoutPrint, UnverifiedCaveatPrint]
         )
     }.
 
@@ -138,7 +136,6 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_ALL_TYPES_ID}) ->
     MetricConfig = jsonable_record:from_json(MetricConfigJson, metric_config),
     OnedataErrorJson = maps:get(<<"onedataError">>, DetailsJson),
     OnedataError = errors:from_json(OnedataErrorJson),
-    Path = maps:get(<<"path">>, DetailsJson),
     ProviderSupportStageJson = maps:get(<<"providerSupportStage">>, DetailsJson),
     ProviderSupportStage = support_stage:deserialize(provider, ProviderSupportStageJson),
     StorageSupportStageJson = maps:get(<<"storageSupportStage">>, DetailsJson),
@@ -149,7 +146,7 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_ALL_TYPES_ID}) ->
     UnverifiedCaveatJson = maps:get(<<"unverifiedCaveat">>, DetailsJson),
     UnverifiedCaveat = caveats:from_json(UnverifiedCaveatJson),
 
-    ?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat).
+    ?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat).
 
 
 -spec to_http_code(t()) -> ?HTTP_400_BAD_REQUEST.

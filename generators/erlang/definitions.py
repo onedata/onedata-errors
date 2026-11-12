@@ -61,7 +61,6 @@ NAMED_TYPES: Final = frozenset(
         "Json",
         "MetricConfig",
         "OnedataError",
-        "Path",
         "ProviderSupportStage",
         "StorageSupportStage",
         "TokenType",
