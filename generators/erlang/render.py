@@ -44,6 +44,19 @@ def substitute(text: str, values: dict[str, str]) -> str:
     return pattern.sub(lambda match: values[match.group(0)[1:-1]], text)
 
 
+def escape_text(text: str) -> str:
+    """Return `text` for an Erlang string or binary literal: backslashes, quotes and newlines
+    escaped, the backslashes first."""
+    return text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def binary_literal(text: str) -> str:
+    """Return the Erlang binary of `text`, encoded as UTF-8 when it goes beyond ASCII."""
+    # without /utf8, a binary literal keeps only the low byte of each character
+    encoding = "" if text.isascii() else "/utf8"
+    return f'<<"{escape_text(text)}"{encoding}>>'
+
+
 def union_type(type_name: str, alternatives: list[str]) -> str:
     """Build the spec of an Erlang union type, wrapped at MAX_LINE_LENGTH."""
     lines = []

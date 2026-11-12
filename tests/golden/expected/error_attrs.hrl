@@ -66,6 +66,16 @@
 
 
 %%--------------------------------------------------------------------
+%% texts errors
+%%--------------------------------------------------------------------
+-define(ERR_PLAIN_TEXT_ID, <<"plainText">>).
+-define(ERR_PLAIN_TEXT_TYPE, od_error_plain_text).
+
+-define(ERR_TEXTS_ID, <<"texts">>).
+-define(ERR_TEXTS_TYPE, od_error_texts).
+
+
+%%--------------------------------------------------------------------
 %% types errors
 %%--------------------------------------------------------------------
 -define(ERR_ALL_TYPES_ID, <<"allTypes">>).
@@ -102,6 +112,8 @@
     ?ERR_ERLANG_HTTP_CODE_ID => ?ERR_ERLANG_HTTP_CODE_TYPE,
     ?ERR_HEADERS_ID => ?ERR_HEADERS_TYPE,
     ?ERR_LISTS_ID => ?ERR_LISTS_TYPE,
+    ?ERR_PLAIN_TEXT_ID => ?ERR_PLAIN_TEXT_TYPE,
+    ?ERR_TEXTS_ID => ?ERR_TEXTS_TYPE,
     ?ERR_ALL_TYPES_ID => ?ERR_ALL_TYPES_TYPE,
     ?ERR_NULLABLE_ID => ?ERR_NULLABLE_TYPE,
     ?ERR_NULLABLE_JSON_ID => ?ERR_NULLABLE_JSON_TYPE,

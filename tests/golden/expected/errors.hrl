@@ -117,6 +117,16 @@
 
 
 %%--------------------------------------------------------------------
+%% texts errors
+%%--------------------------------------------------------------------
+-define(ERR_PLAIN_TEXT, ?ERR(?ERR_PLAIN_TEXT_TYPE)).
+-define(ERR_PLAIN_TEXT(ErrorCtx), ?ERR(?ERR_PLAIN_TEXT_TYPE, undefined, ErrorCtx)).
+
+-define(ERR_TEXTS(Path), ?ERR(?ERR_TEXTS_TYPE, {Path})).
+-define(ERR_TEXTS(ErrorCtx, Path), ?ERR(?ERR_TEXTS_TYPE, {Path}, ErrorCtx)).
+
+
+%%--------------------------------------------------------------------
 %% types errors
 %%--------------------------------------------------------------------
 -define(ERR_ALL_TYPES(AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat), ?ERR(?ERR_ALL_TYPES_TYPE, {AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat})).

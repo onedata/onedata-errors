@@ -78,6 +78,10 @@
 -type lists_error() ::
     od_error_lists:t().
 
+-type texts_error() ::
+    od_error_plain_text:t() |
+    od_error_texts:t().
+
 -type types_error() ::
     od_error_all_types:t().
 
@@ -92,6 +96,7 @@
     enums_error() |
     hooks_error() |
     lists_error() |
+    texts_error() |
     types_error() |
     variants_error().
 
@@ -100,6 +105,7 @@
     enums_error/0,
     hooks_error/0,
     lists_error/0,
+    texts_error/0,
     types_error/0,
     variants_error/0,
     error/0

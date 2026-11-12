@@ -12,7 +12,7 @@ from .arg_types import LIST_ELEMENT_VAR, resolve
 from .args_code import decode_arg, encode_arg
 from .constants import HTTP_CODE_TO_MACRO, INDENT
 from .definitions import OdError, OdErrorGroup, description_placeholders
-from .render import fill_template, substitute
+from .render import binary_literal, escape_text, fill_template, substitute
 
 # The Erlang variables that the code derives from an argument's name, and those it names
 # itself: two equal ones would clash in a module, which only ctool's compile would show
@@ -75,7 +75,7 @@ def _generate_to_json_callback(od_error: OdError) -> str:
     if od_error.hint:
         # the description stops being the last key of the map
         description_tokens[-1] = description_tokens[-1].rstrip("\n") + ",\n"
-        hint_tokens = [f'{2 * INDENT}<<"hint">> => <<"{_escape_binary_text(od_error.hint)}">>\n']
+        hint_tokens = [f'{2 * INDENT}<<"hint">> => {binary_literal(od_error.hint)}\n']
 
     return "".join(
         [
@@ -168,8 +168,8 @@ def _generate_description_tokens(
         # the description becomes an Erlang format string, where a bare ~ would start
         # a control sequence
         fmt_str = substitute(
-            description.replace("~", "~~").replace("\n", "\\n"), fmt_info.control_sequences
-        ).replace('"', '\\"')
+            escape_text(description).replace("~", "~~"), fmt_info.control_sequences
+        )
         fmt_vars = ", ".join(
             fmt_info.fmt_vars[placeholder] for placeholder in fmt_info.placeholders
         )
@@ -182,11 +182,7 @@ def _generate_description_tokens(
             f"{2 * INDENT})\n",
         ]
 
-    return [f'<<"{_escape_binary_text(description)}">>\n']
-
-
-def _escape_binary_text(text: str) -> str:
-    return text.replace("\n", "\\n").replace('"', '\\"')
+    return [f"{binary_literal(description)}\n"]
 
 
 def _generate_from_json_callback(od_error: OdError) -> str:

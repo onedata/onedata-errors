@@ -11,7 +11,7 @@ from typing import NamedTuple
 from .arg_types import resolve
 from .constants import INDENT
 from .definitions import ErrorArg
-from .render import substitute
+from .render import binary_literal, substitute
 
 
 class ArgEncoding(NamedTuple):
@@ -106,7 +106,7 @@ def _encode_nullable_arg_with_print(arg: ErrorArg) -> ArgEncoding:
     var = arg.erlang_var
     json_var = f"{var}Json"
     print_var = f"{var}Print"
-    null_print = f'<<"{arg.print_if_null}">>' if arg.print_if_null is not None else "null"
+    null_print = binary_literal(arg.print_if_null) if arg.print_if_null is not None else "null"
 
     json_lines, json_case_var = _encode_to_json(arg, assign_to=f"{var}JsonTmp", indent_level=3)
     print_lines, print_case_var = _encode_to_print(
