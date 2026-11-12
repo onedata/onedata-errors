@@ -222,10 +222,12 @@ def test_generator_emits_module_per_error(od_errors: list[OdError]) -> None:
     assert modules == {error.type for error in od_errors}
 
 
-def test_generation_writes_nothing(tmp_path: Path) -> None:
+def test_generation_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     definitions_dir = _write_definition(
         tmp_path, "class: UNAVAILABLE\ndescription: Took too long.\n"
     )
+    # a write to the output dir is relative to the working directory
+    monkeypatch.chdir(tmp_path)
 
     files = gen_erl.generate(definitions_dir, "test")
 
