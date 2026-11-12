@@ -185,16 +185,26 @@ ctx_from_json(Json) ->
         module = get_json_value_or_undefined(<<"module">>, Json),
         line = get_json_value_or_undefined(<<"line">>, Json),
         timestamp = timestamp_from_json(maps:get(<<"timestamp">>, Json, null)),
-        service = case maps:get(<<"service">>, Json, null) of
-            null -> undefined;
-            Service -> onedata:service_by_shortname(Service)
-        end,
+        service = service_from_json(maps:get(<<"service">>, Json, null)),
         service_id = get_json_value_or_undefined(<<"serviceId">>, Json),
         service_domain = get_json_value_or_undefined(<<"serviceDomain">>, Json),
         service_release_version = get_json_value_or_undefined(<<"serviceReleaseVersion">>, Json),
         service_build_version = get_json_value_or_undefined(<<"serviceBuildVersion">>, Json),
         unknown_fields = UnknownFields
     }.
+
+
+%% @private
+-spec service_from_json(json_utils:json_term()) -> undefined | onedata:service().
+service_from_json(null) ->
+    undefined;
+service_from_json(Shortname) ->
+    try
+        onedata:service_by_shortname(Shortname)
+    catch _:_ ->
+        % a service that only a newer peer knows leaves the error recognized, without it
+        undefined
+    end.
 
 
 %% @private
