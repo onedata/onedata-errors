@@ -245,6 +245,29 @@ def test_writing_replaces_the_output_dir(tmp_path: Path) -> None:
     assert written == ["types/general/od_error_new.erl"]
 
 
+def test_main_generates_where_ctool_reads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # ctool runs the generator in the repo's root and copies generated/erlang/
+    _write_definition(tmp_path, "class: UNAVAILABLE\ndescription: Took too long.\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(gen_erl, "read_version", lambda: "c0ffee42")
+
+    gen_erl.main()
+
+    output_dir = tmp_path / "generated" / "erlang"
+    written = sorted(
+        path.relative_to(output_dir).as_posix() for path in output_dir.rglob("*") if path.is_file()
+    )
+    assert written == [
+        "errno.hrl",
+        "error_attrs.hrl",
+        "errors.erl",
+        "errors.hrl",
+        "od_error.erl",
+        "types/general/od_error_took_too_long.erl",
+    ]
+    assert '<<"c0ffee42">>' in (output_dir / "od_error.erl").read_text("utf-8")
+
+
 def test_tilde_in_description_is_escaped_in_format_string(tmp_path: Path) -> None:
     # a description with a placeholder becomes an Erlang format string
     module = _generate_module(
