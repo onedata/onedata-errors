@@ -8,8 +8,17 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 
 import pytest
 
-from generators.erlang.arg_types import ArgType
-from generators.erlang.definitions import _load_arg
+from generators.erlang.arg_types import ARG_TYPES, ArgType, resolve
+from generators.erlang.definitions import NAMED_TYPES, TypeRef, _load_arg
+
+
+def test_erlang_table_has_code_for_every_named_type_of_the_format() -> None:
+    assert set(ARG_TYPES) == NAMED_TYPES
+
+
+def test_type_without_erlang_code_is_refused() -> None:
+    with pytest.raises(ValueError, match="no code for the type Nope"):
+        resolve(TypeRef("Nope"))
 
 
 @pytest.mark.parametrize(

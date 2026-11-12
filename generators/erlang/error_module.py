@@ -8,6 +8,7 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 
 from typing import NamedTuple, cast
 
+from .arg_types import resolve
 from .args_code import decode_arg, encode_arg
 from .constants import HTTP_CODE_TO_MACRO, INDENT
 from .definitions import OdError, OdErrorGroup, description_placeholders
@@ -32,6 +33,12 @@ def error_modules(error_groups: list[OdErrorGroup]) -> dict[str, str]:
 
 
 def _error_module(od_error: OdError) -> str:
+    try:
+        for arg in od_error.args:
+            resolve(arg.type)
+    except ValueError as e:
+        # the type alone doesn't say which definition names it
+        raise ValueError(f"{e} in {od_error.path}") from e
     includes = "\n".join(f'-include("{hrl}").' for hrl in od_error.ctx.includes)
 
     return fill_template(
@@ -52,6 +59,7 @@ def _generate_to_json_callback(od_error: OdError) -> str:
     # the loader leaves the description out only with x-erl-to_json
     description = cast(str, od_error.description)
     fmt_info = _collect_format_placeholders(od_error, description)
+    _check_printed_nullable_args(od_error, fmt_info.placeholders)
     encoding_tokens, details_tokens = _generate_encoding_and_details(od_error, fmt_info)
 
     description_tokens = _generate_description_tokens(description, fmt_info)
@@ -75,6 +83,18 @@ def _generate_to_json_callback(od_error: OdError) -> str:
             f"{INDENT}}}.",
         ]
     )
+
+
+def _check_printed_nullable_args(od_error: OdError, printed: list[str]) -> None:
+    # a printed null is the atom null or print_if_null's binary: only ~ts prints both as
+    # text (~w gives the binary's bytes, ~B crashes on either)
+    for arg in od_error.args:
+        fmt_control_sequence = resolve(arg.type).fmt_control_sequence
+        if arg.nullable and arg.name in printed and fmt_control_sequence != "~ts":
+            raise ValueError(
+                f"Argument '{arg.name}' in {od_error.path} is nullable and printed in the "
+                f"description, which requires a type printed with ~ts, not {fmt_control_sequence}"
+            )
 
 
 def _collect_format_placeholders(od_error: OdError, description: str) -> FormatPlaceholders:
@@ -109,7 +129,7 @@ def _generate_encoding_and_details(
 
         if arg_encoding.print_var:
             fmt_info.fmt_vars[arg.name] = arg_encoding.print_var
-            fmt_info.control_sequences[arg.name] = arg.type.fmt_control_sequence
+            fmt_info.control_sequences[arg.name] = resolve(arg.type).fmt_control_sequence
 
     if encoding_tokens:
         encoding_tokens.append("\n")

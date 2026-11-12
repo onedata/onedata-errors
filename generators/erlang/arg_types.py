@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass
 from typing import Final
 
+from .definitions import TypeRef
+
 _VALUE: Final = "{value}"
 _JSON: Final = "{json}"
 _PLACEHOLDER_RE: Final = re.compile(r"\{(\w+)\}")
@@ -202,8 +204,8 @@ end, {json})""",
 }
 
 
-def get_arg_type(name: str) -> ArgType:
-    """Return the type `name`, as definitions name it."""
-    if name not in ARG_TYPES:
-        raise ValueError(f"Unknown error argument type: {name}")
-    return ARG_TYPES[name]
+def resolve(type_ref: TypeRef) -> ArgType:
+    """Return the Erlang of the type that a definition names."""
+    if type_ref.name not in ARG_TYPES:
+        raise ValueError(f"The Erlang generator has no code for the type {type_ref.name}")
+    return ARG_TYPES[type_ref.name]

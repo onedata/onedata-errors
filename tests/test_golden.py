@@ -16,14 +16,14 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 from pathlib import Path
 
 import pytest
-import yaml
 
-from generators.erlang import gen_erl
+from generators.erlang import definitions, gen_erl
 from generators.erlang.arg_types import ARG_TYPES, ArgType
+from generators.erlang.definitions import NAMED_TYPES, load_definitions
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 EXPECTED_DIR = GOLDEN_DIR / "expected"
-ALL_TYPES_DEFINITION = GOLDEN_DIR / "definitions" / "types" / "all_types.yaml"
+ALL_TYPES_DIR = GOLDEN_DIR / "definitions" / "types"
 
 # A type per kind of encoding that the variants name: with or without JSON code, printed as
 # the value, as the JSON form or by code; so that a change to a real type moves no variant
@@ -49,6 +49,7 @@ def test_generated_files_match_expected(
 ) -> None:
     for name, arg_type in FIXTURE_TYPES.items():
         monkeypatch.setitem(ARG_TYPES, name, arg_type)
+    monkeypatch.setattr(definitions, "NAMED_TYPES", NAMED_TYPES | set(FIXTURE_TYPES))
 
     files = gen_erl.generate(str(GOLDEN_DIR / "definitions"), "test")
 
@@ -64,9 +65,10 @@ def test_generated_files_match_expected(
 
 def test_definition_of_all_types_has_an_argument_of_each_type() -> None:
     # the code of a type left out there is in no expected module
-    definition = yaml.safe_load(ALL_TYPES_DEFINITION.read_text(encoding="utf-8"))
+    [group] = load_definitions(str(ALL_TYPES_DIR))
+    [all_types] = group.errors
 
-    assert {arg["type"] for arg in definition["args"]} == set(ARG_TYPES)
+    assert {arg.type.name for arg in all_types.args} == NAMED_TYPES
 
 
 def test_update_removes_file_no_longer_generated(tmp_path: Path) -> None:

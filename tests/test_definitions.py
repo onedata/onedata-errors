@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from generators.erlang import gen_erl
+from generators.erlang import definitions, gen_erl
 from generators.erlang.constants import ERROR_CLASSES, HTTP_CODE_TO_MACRO
-from generators.erlang.definitions import OdError, load_definitions
+from generators.erlang.definitions import OdError, TypeRef, load_definitions, parse_type
 from generators.erlang.od_error import http_code_type
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -274,8 +274,10 @@ def test_printed_nullable_argument_needs_a_type_printed_with_ts(
         "description: Over {limit}.\n",
     )
 
+    # a limit of the Erlang generator, which the loader of the format doesn't know
+    load_definitions(definitions_dir)
     with pytest.raises(ValueError, match=r"'limit'.*took_too_long\.yaml"):
-        load_definitions(definitions_dir)
+        gen_erl.generate(definitions_dir, "test")
 
 
 @pytest.mark.parametrize(
@@ -294,7 +296,57 @@ def test_nullable_argument_not_printed_by_generated_code_takes_any_type(
         "args:\n  - name: limit\n    type: Integer\n    nullable: true\n" + definition_end,
     )
 
-    load_definitions(definitions_dir)
+    gen_erl.generate(definitions_dir, "test")
+
+
+@pytest.mark.parametrize(
+    ("type_yaml", "type_ref"),
+    [
+        ("Binary", TypeRef("Binary")),
+        ({"List": "Binary"}, TypeRef("List", element=TypeRef("Binary"))),
+        ({"Enum": ["onezone", "oneprovider"]}, TypeRef("Enum", values=("onezone", "oneprovider"))),
+        (
+            {"List": {"Enum": ["posix", "s3"]}},
+            TypeRef("List", element=TypeRef("Enum", values=("posix", "s3"))),
+        ),
+    ],
+)
+def test_type_is_parsed(type_yaml: object, type_ref: TypeRef) -> None:
+    assert parse_type(type_yaml) == type_ref
+
+
+@pytest.mark.parametrize(
+    ("type_yaml", "message"),
+    [
+        ("NoSuchType", "Unknown error argument type: NoSuchType"),
+        ({"List": "Binary", "Enum": ["a"]}, "map of one key"),
+        (["Binary"], "map of one key"),
+        ({"Set": "Binary"}, "Unknown type with a parameter: 'Set'"),
+        ({"List": "NoSuchType"}, "NoSuchType"),
+        ({"Enum": []}, "takes a list of values"),
+        ({"Enum": "onezone"}, "takes a list of values"),
+        ({"Enum": ["onezone", "onezone"]}, "repeats a value"),
+        ({"Enum": ["Onezone"]}, "'Onezone' isn't a lowercase letter"),
+        ({"Enum": [True]}, "True isn't .*quote yes, no"),
+    ],
+)
+def test_invalid_type_is_refused(type_yaml: object, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        parse_type(type_yaml)
+
+
+def test_type_without_erlang_code_names_the_definition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(definitions, "NAMED_TYPES", definitions.NAMED_TYPES | {"NewType"})
+    definitions_dir = _write_definition(
+        tmp_path,
+        "class: UNAVAILABLE\nargs:\n  - name: limit\n    type: NewType\n"
+        "description: Over the limit.\n",
+    )
+
+    with pytest.raises(ValueError, match=r"no code for the type NewType in .*took_too_long\.yaml"):
+        gen_erl.generate(definitions_dir, "test")
 
 
 def test_generator_emits_module_per_error(od_errors: list[OdError]) -> None:

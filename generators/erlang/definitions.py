@@ -8,11 +8,11 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 
 import os
 import re
+from dataclasses import dataclass
 from typing import Any, Final, NamedTuple, cast
 
 import yaml
 
-from .arg_types import ArgType, get_arg_type
 from .constants import ERRNOS, ERROR_CLASSES, ERROR_DEFINITION_FILE_EXTENSION, HTTP_CODE_TO_MACRO
 
 # The keys that a definition and its parts may have: a misspelt key would otherwise be
@@ -45,6 +45,57 @@ GENERATED_VARS: Final = frozenset({"ErrorCtx", "ErrorCtxJson", "OdErrorJson", "D
 HEADERS_KEYS: Final = frozenset({"include", "macros"})
 MACRO_KEYS: Final = frozenset({"alias", "ref", "fmt_control_sequence"})
 
+# The types that a definition names, in the format, whichever generator reads it; each
+# generator gives them its own code (the Erlang one in arg_types.ARG_TYPES)
+NAMED_TYPES: Final = frozenset(
+    {
+        "AaiService",
+        "AaiSubject",
+        "AtmDataType",
+        "AtmDataTypes",
+        "AtmStoreTypes",
+        "AtmTaskArgumentValueBuilderType",
+        "AtmTaskArgumentValueBuilderTypes",
+        "AtmWorkflowSchemaIds",
+        "Atom",
+        "Binaries",
+        "Binary",
+        "DnsServers",
+        "GriEntityType",
+        "Integer",
+        "InviteTokenType",
+        "Json",
+        "MetricConfig",
+        "OnedataError",
+        "Path",
+        "ProviderSupportStage",
+        "StorageSupportStage",
+        "TokenType",
+        "TscLayout",
+        "UnverifiedCaveat",
+    }
+)
+# The types that take a parameter, as the one key of a map: {List: <type>}, {Enum: [values]}
+LIST: Final = "List"
+ENUM: Final = "Enum"
+# an enum's value is a JSON string and, in the Erlang code, an atom written bare
+ENUM_VALUE_RE: Final = re.compile(r"[a-z][a-z0-9_]*")
+
+
+@dataclass(frozen=True)
+class TypeRef:
+    """An argument's type as a definition names it: a named type, a list, or an enum.
+
+    Attributes:
+        name: One of the named types, or `List` or `Enum`.
+        element: The type of a list's elements.
+        values: An enum's values, in the definition's order.
+    """
+
+    name: str
+    element: TypeRef | None = None
+    values: tuple[str, ...] = ()
+
 
 class ErrorArg(NamedTuple):
     """
@@ -52,13 +103,13 @@ class ErrorArg(NamedTuple):
 
     Attributes:
         name: The key in the details, and the name the description refers to it by
-        type: How the value is encoded, decoded and printed
+        type: The type of the value, as the definition names it
         nullable: Whether the value may be `undefined`, null in JSON
         print_if_null: What the description prints for `undefined` (default: null)
     """
 
     name: str
-    type: ArgType
+    type: TypeRef
     nullable: bool = False
     print_if_null: str | None = None
 
@@ -112,6 +163,7 @@ class OdError(NamedTuple):
         from_json_impl: Custom from_json implementation (if provided)
         errno: Optional POSIX errno (if provided)
         to_errno_impl: Custom to_errno implementation (if provided)
+        path: The file the definition was loaded from, for the generators' refusals
         error_class: Class of the error, which gives http_code and errno (if provided)
         hint: What the client can do about the error, sent next to the description
         frozen: Whether the id and the details keys are frozen for older services
@@ -128,6 +180,7 @@ class OdError(NamedTuple):
     from_json_impl: str | None
     errno: str | None
     to_errno_impl: str | None
+    path: str
     error_class: str | None = None
     hint: str | None = None
     frozen: bool = False
@@ -232,9 +285,6 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
 
     http_code, errno = _resolve_http_code_and_errno(yaml_data, yaml_definition_path)
     description = _load_description(yaml_data, args, ctx, yaml_definition_path)
-    # only the generated to_json/1 prints the description
-    if "x-erl-to_json" not in yaml_data:
-        _check_printed_nullable_args(args, description, yaml_definition_path)
 
     return OdError(
         name=error_name,
@@ -248,6 +298,7 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
         from_json_impl=yaml_data.get("x-erl-from_json"),
         errno=errno,
         to_errno_impl=yaml_data.get("x-erl-to_errno"),
+        path=yaml_definition_path,
         error_class=error_class,
         hint=_load_hint(yaml_data, yaml_definition_path),
         frozen=_load_frozen(yaml_data, yaml_definition_path),
@@ -308,7 +359,7 @@ def _load_arg(arg_yaml: Any) -> ErrorArg:
         raise ValueError(f"Argument '{name}' sets print_if_null, which requires nullable: true")
     return ErrorArg(
         name=name,
-        type=get_arg_type(arg_yaml["type"]),
+        type=parse_type(arg_yaml["type"]),
         nullable=nullable,
         print_if_null=print_if_null,
     )
@@ -325,6 +376,37 @@ def _check_erlang_vars(args: list[ErrorArg]) -> None:
                     f"which {users[var]} uses too"
                 )
             users[var] = f"argument '{arg.name}'"
+
+
+def parse_type(type_yaml: Any) -> TypeRef:
+    """Return the type that `type_yaml`, the value of an argument's `type`, names."""
+    if isinstance(type_yaml, str):
+        if type_yaml not in NAMED_TYPES:
+            raise ValueError(f"Unknown error argument type: {type_yaml}")
+        return TypeRef(type_yaml)
+    if not isinstance(type_yaml, dict) or len(type_yaml) != 1:
+        raise ValueError(f"A type is a name, or a map of one key, {LIST} or {ENUM}: {type_yaml!r}")
+    [(key, parameter)] = type_yaml.items()
+    if key == LIST:
+        return TypeRef(LIST, element=parse_type(parameter))
+    if key == ENUM:
+        return TypeRef(ENUM, values=_parse_enum_values(parameter))
+    raise ValueError(f"Unknown type with a parameter: {key!r}; known: {LIST}, {ENUM}")
+
+
+def _parse_enum_values(values: Any) -> tuple[str, ...]:
+    if not isinstance(values, list) or not values:
+        raise ValueError(f"{ENUM} takes a list of values: {values!r}")
+    for value in values:
+        # YAML reads a bare yes, no, on or off as a boolean
+        if not isinstance(value, str) or not ENUM_VALUE_RE.fullmatch(value):
+            raise ValueError(
+                f"{ENUM} value {value!r} isn't a lowercase letter, then lowercase letters, "
+                "digits and underscores (quote yes, no, on and off)"
+            )
+    if len(set(values)) != len(values):
+        raise ValueError(f"{ENUM} repeats a value: {values!r}")
+    return tuple(values)
 
 
 def description_placeholders(description: str) -> list[str]:
@@ -351,20 +433,6 @@ def _load_description(
                 "names no argument or macro"
             )
     return description
-
-
-def _check_printed_nullable_args(args: list[ErrorArg], description: str | None, path: str) -> None:
-    if description is None:
-        return
-    # a printed null is the atom null or print_if_null's binary: only ~ts prints both as
-    # text (~w gives the binary's bytes, ~B crashes on either)
-    printed = set(description_placeholders(description))
-    for arg in args:
-        if arg.nullable and arg.name in printed and arg.type.fmt_control_sequence != "~ts":
-            raise ValueError(
-                f"Argument '{arg.name}' in {path} is nullable and printed in the description, "
-                f"which requires a type printed with ~ts, not {arg.type.fmt_control_sequence}"
-            )
 
 
 def _resolve_http_code_and_errno(

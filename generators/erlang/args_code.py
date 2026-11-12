@@ -8,6 +8,7 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 
 from typing import NamedTuple
 
+from .arg_types import resolve
 from .constants import INDENT
 from .definitions import ErrorArg
 from .render import substitute
@@ -45,11 +46,12 @@ def encode_arg(arg: ErrorArg, *, printed: bool) -> ArgEncoding:
 
 def decode_arg(arg: ErrorArg, *, details_var: str) -> list[str]:
     """Return the code that decodes `arg` from the map of details in `details_var`."""
+    arg_type = resolve(arg.type)
     var = arg.erlang_var
     default = ", null" if arg.nullable else ""
     get_json = f'maps:get(<<"{arg.name}">>, {details_var}{default})'
 
-    if not arg.type.has_from_json_code:
+    if not arg_type.has_from_json_code:
         if arg.nullable:
             return [f"{INDENT}{var} = utils:null_to_undefined({get_json}),\n"]
         return [f"{INDENT}{var} = {get_json},\n"]
@@ -61,25 +63,26 @@ def decode_arg(arg: ErrorArg, *, details_var: str) -> list[str]:
             f"{2 * INDENT}null ->\n",
             f"{3 * INDENT}undefined;\n",
             f"{2 * INDENT}{json_var} ->\n",
-            *_expression(arg.type.from_json, {"json": json_var}, indent_level=3, ending=""),
+            *_expression(arg_type.from_json, {"json": json_var}, indent_level=3, ending=""),
             f"{INDENT}end,\n",
         ]
     return [
         f"{INDENT}{json_var} = {get_json},\n",
-        *_expression(arg.type.from_json, {"json": json_var}, indent_level=1, assign_to=var),
+        *_expression(arg_type.from_json, {"json": json_var}, indent_level=1, assign_to=var),
     ]
 
 
 def _encode_nullable_arg(arg: ErrorArg, *, printed: bool) -> ArgEncoding:
     # `undefined` is null in JSON, and printed as `print_if_null` or as null; while the printed
     # form is the JSON one, a single variable holds both
+    arg_type = resolve(arg.type)
     var = arg.erlang_var
     json_var = f"{var}Json"
-    has_json_code = arg.type.has_to_json_code
+    has_json_code = arg_type.has_to_json_code
     prints_own_form = printed and (
-        not (arg.type.prints_value or arg.type.prints_json)
+        not (arg_type.prints_value or arg_type.prints_json)
         or arg.print_if_null is not None
-        or (arg.type.prints_value and has_json_code)
+        or (arg_type.prints_value and has_json_code)
     )
 
     if prints_own_form:
@@ -91,7 +94,7 @@ def _encode_nullable_arg(arg: ErrorArg, *, printed: bool) -> ArgEncoding:
             f"{2 * INDENT}undefined ->\n",
             f"{3 * INDENT}null;\n",
             f"{2 * INDENT}_ ->\n",
-            *_expression(arg.type.to_json, {"value": var}, indent_level=3, ending=""),
+            *_expression(arg_type.to_json, {"value": var}, indent_level=3, ending=""),
             f"{INDENT}end,\n",
         ]
     else:
@@ -123,10 +126,11 @@ def _encode_nullable_arg_with_print(arg: ErrorArg) -> ArgEncoding:
 
 
 def _encode_to_json(arg: ErrorArg, *, assign_to: str, indent_level: int) -> tuple[list[str], str]:
-    if not arg.type.has_to_json_code:
+    arg_type = resolve(arg.type)
+    if not arg_type.has_to_json_code:
         return [], arg.erlang_var
     lines = _expression(
-        arg.type.to_json,
+        arg_type.to_json,
         {"value": arg.erlang_var},
         indent_level=indent_level,
         assign_to=assign_to,
@@ -137,12 +141,13 @@ def _encode_to_json(arg: ErrorArg, *, assign_to: str, indent_level: int) -> tupl
 def _encode_to_print(
     arg: ErrorArg, *, json_var: str, assign_to: str, indent_level: int
 ) -> tuple[list[str], str]:
-    if arg.type.prints_value:
+    arg_type = resolve(arg.type)
+    if arg_type.prints_value:
         return [], arg.erlang_var
-    if arg.type.prints_json:
+    if arg_type.prints_json:
         return [], json_var
     lines = _expression(
-        arg.type.to_print,
+        arg_type.to_print,
         {"value": arg.erlang_var, "json": json_var},
         indent_level=indent_level,
         assign_to=assign_to,
