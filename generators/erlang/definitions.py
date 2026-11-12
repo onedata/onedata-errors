@@ -36,6 +36,12 @@ DEFINITION_KEYS: Final = frozenset(
     }
 )
 ARG_KEYS: Final = frozenset({"name", "type", "nullable", "print_if_null"})
+
+# The Erlang variables that the generated code derives from an argument's name, and those it
+# names itself: two equal ones would clash in a module, which only ctool's compile would show
+ARG_NAME_RE: Final = re.compile(r"[a-z][A-Za-z0-9]*")
+ARG_VAR_SUFFIXES: Final = ("", "Json", "Print", "JsonTmp", "PrintTmp")
+GENERATED_VARS: Final = frozenset({"ErrorCtx", "ErrorCtxJson", "OdErrorJson", "DetailsJson"})
 HEADERS_KEYS: Final = frozenset({"include", "macros"})
 MACRO_KEYS: Final = frozenset({"alias", "ref", "fmt_control_sequence"})
 
@@ -204,6 +210,7 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
     _check_erlang_hooks(yaml_data, yaml_definition_path)
     try:
         args = [_load_arg(arg) for arg in yaml_data.get("args", [])]
+        _check_erlang_vars(args)
         ctx = _load_error_ctx(yaml_data)
     except ValueError as e:
         # an argument or a macro alone doesn't say which definition it is in
@@ -282,6 +289,10 @@ def _load_arg(arg_yaml: Any) -> ErrorArg:
     if "name" not in arg_yaml:
         raise ValueError("An argument has no 'name'")
     name = arg_yaml["name"]
+    if not isinstance(name, str) or not ARG_NAME_RE.fullmatch(name):
+        raise ValueError(
+            f"Argument name '{name}' isn't camelCase: a lowercase letter, then letters and digits"
+        )
     _check_keys(arg_yaml, ARG_KEYS, f"in argument '{name}'")
     if "type" not in arg_yaml:
         raise ValueError(f"Argument '{name}' has no 'type'")
@@ -301,6 +312,19 @@ def _load_arg(arg_yaml: Any) -> ErrorArg:
         nullable=nullable,
         print_if_null=print_if_null,
     )
+
+
+def _check_erlang_vars(args: list[ErrorArg]) -> None:
+    users = {var: "the generated code" for var in GENERATED_VARS}
+    for arg in args:
+        for suffix in ARG_VAR_SUFFIXES:
+            var = arg.erlang_var + suffix
+            if var in users:
+                raise ValueError(
+                    f"Argument '{arg.name}' gives the Erlang variable {var}, "
+                    f"which {users[var]} uses too"
+                )
+            users[var] = f"argument '{arg.name}'"
 
 
 def description_placeholders(description: str) -> list[str]:

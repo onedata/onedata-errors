@@ -176,6 +176,24 @@ def test_hint_goes_to_json_next_to_description(tmp_path: Path) -> None:
             r"'operation' has no 'type' .*took_too_long\.yaml",
         ),
         (
+            "class: UNAVAILABLE\nargs:\n  - name: errorCtx\n    type: Binary\n",
+            r"ErrorCtx, which the generated code uses .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: key\n    type: Binary\n"
+            "  - name: keyJson\n    type: Binary\n",
+            r"'keyJson' gives the Erlang variable KeyJson, which argument 'key' uses",
+        ),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: key\n    type: Binary\n"
+            "  - name: key\n    type: Integer\n",
+            r"'key' gives the Erlang variable Key, which argument 'key' uses",
+        ),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: storage_id\n    type: Binary\n",
+            r"'storage_id' isn't camelCase: .*took_too_long\.yaml",
+        ),
+        (
             "class: UNAVAILABLE\nx-erl-headers:\n  includes: []\n",
             r"Unknown key 'includes' in 'x-erl-headers'\. .*took_too_long\.yaml",
         ),
