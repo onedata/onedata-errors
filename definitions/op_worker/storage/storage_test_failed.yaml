@@ -5,4 +5,6 @@ args:
     type:
       Enum: [access, create, write, read, remove]
 description: >-
-  Storage diagnostics failed on the "{operation}" test. More information can be found in the logs.
+  The storage diagnostics failed on the "{operation}" test.
+hint: >-
+  Check the storage backend's parameters and the Oneprovider logs for the cause.
