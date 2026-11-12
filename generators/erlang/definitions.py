@@ -249,7 +249,8 @@ def description_placeholders(description: str) -> list[str]:
 def _check_printed_nullable_args(args: list[ErrorArg], description: str | None, path: str) -> None:
     if description is None:
         return
-    # a null prints with the type's control sequence too: as bytes under ~w, a crash under ~B
+    # a printed null is the atom null or print_if_null's binary: only ~ts prints both as
+    # text (~w gives the binary's bytes, ~B crashes on either)
     printed = set(description_placeholders(description))
     for arg in args:
         if arg.nullable and arg.name in printed and arg.type.fmt_control_sequence != "~ts":

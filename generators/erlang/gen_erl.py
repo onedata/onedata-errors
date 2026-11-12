@@ -48,7 +48,7 @@ def write_files(output_dir: str, files: dict[str, str]) -> None:
 
 
 def read_version() -> str:
-    """Return the current commit of the repository, or "unknown" without git."""
+    """Return the current commit of the repository, or "unknown" when git can't give it."""
     try:
         result = subprocess.run(
             ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
