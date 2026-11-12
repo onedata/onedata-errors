@@ -8,7 +8,7 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 
 from typing import Final, NamedTuple, cast
 
-from .arg_types import resolve
+from .arg_types import LIST_ELEMENT_VAR, resolve
 from .args_code import decode_arg, encode_arg
 from .constants import HTTP_CODE_TO_MACRO, INDENT
 from .definitions import OdError, OdErrorGroup, description_placeholders
@@ -17,7 +17,9 @@ from .render import fill_template, substitute
 # The Erlang variables that the code derives from an argument's name, and those it names
 # itself: two equal ones would clash in a module, which only ctool's compile would show
 ARG_VAR_SUFFIXES: Final = ("", "Json", "Print", "JsonTmp", "PrintTmp")
-GENERATED_VARS: Final = frozenset({"ErrorCtx", "ErrorCtxJson", "OdErrorJson", "DetailsJson"})
+GENERATED_VARS: Final = frozenset(
+    {"ErrorCtx", "ErrorCtxJson", "OdErrorJson", "DetailsJson", LIST_ELEMENT_VAR}
+)
 
 
 class FormatPlaceholders(NamedTuple):

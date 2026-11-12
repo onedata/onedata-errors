@@ -4,7 +4,8 @@ args:
   - name: type
     type: AtmTaskArgumentValueBuilderType
   - name: supported
-    type: AtmTaskArgumentValueBuilderTypes
+    type:
+      List: AtmTaskArgumentValueBuilderType
 description: >-
   The task argument value builder type "{type}" is not one of the supported types:
   {supported}.

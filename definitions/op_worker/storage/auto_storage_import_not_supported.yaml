@@ -4,9 +4,11 @@ args:
   - name: storageId
     type: Binary
   - name: supportedStorages
-    type: Binaries
+    type:
+      List: Binary
   - name: supportedObjectStorages
-    type: Binaries
+    type:
+      List: Binary
 description: >-
   Cannot configure auto storage import on the storage backend "{storageId}": it
   requires one of the storage types {supportedStorages} with the canonical path type,

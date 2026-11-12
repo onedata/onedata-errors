@@ -10,7 +10,9 @@ import re
 from dataclasses import dataclass
 from typing import Final
 
-from .definitions import TypeRef
+from .constants import INDENT
+from .definitions import LIST, TypeRef
+from .render import substitute
 
 _VALUE: Final = "{value}"
 _JSON: Final = "{json}"
@@ -91,17 +93,11 @@ ARG_TYPES: Final[dict[str, ArgType]] = {
         from_json="atm_data_type:type_from_json({json})",
         to_print="{json}",
     ),
-    "AtmDataTypes": ArgType(
+    "AtmStoreType": ArgType(
         fmt_control_sequence="~ts",
-        to_json="lists:map(fun atm_data_type:type_to_json/1, {value})",
-        from_json="lists:map(fun atm_data_type:type_from_json/1, {json})",
-        to_print=_CSV,
-    ),
-    "AtmStoreTypes": ArgType(
-        fmt_control_sequence="~ts",
-        to_json="lists:map(fun automation:store_type_to_json/1, {value})",
-        from_json="lists:map(fun automation:store_type_from_json/1, {json})",
-        to_print=_CSV,
+        to_json="automation:store_type_to_json({value})",
+        from_json="automation:store_type_from_json({json})",
+        to_print="{json}",
     ),
     "AtmTaskArgumentValueBuilderType": ArgType(
         fmt_control_sequence="~ts",
@@ -109,36 +105,25 @@ ARG_TYPES: Final[dict[str, ArgType]] = {
         from_json="atm_task_argument_value_builder:type_from_json({json})",
         to_print="{json}",
     ),
-    "AtmTaskArgumentValueBuilderTypes": ArgType(
-        fmt_control_sequence="~ts",
-        to_json="lists:map(fun atm_task_argument_value_builder:type_to_json/1, {value})",
-        from_json="lists:map(fun atm_task_argument_value_builder:type_from_json/1, {json})",
-        to_print=_CSV,
-    ),
-    "AtmWorkflowSchemaIds": ArgType(fmt_control_sequence="~ts", to_print=_CSV),
     "Atom": ArgType(
         fmt_control_sequence="~ts",
         to_json="erlang:atom_to_binary({value}, utf8)",
         from_json="erlang:binary_to_existing_atom({json}, utf8)",
         to_print="{json}",
     ),
-    "Binaries": ArgType(fmt_control_sequence="~ts", to_print=_CSV),
     "Binary": ArgType(fmt_control_sequence="~ts"),
-    "DnsServers": ArgType(
+    "DnsServer": ArgType(
         fmt_control_sequence="~ts",
-        to_json="""lists:map(fun
-    (default) ->
-        <<"system defaults">>;
-    (Ip) ->
-        element(2, {ok, _} = ip_utils:to_binary(Ip))
-end, {value})""",
-        from_json="""lists:map(fun
-    (<<"system defaults">>) ->
-        default;
-    (Ip) ->
-        element(2, {ok, _} = ip_utils:to_ip4_address(Ip))
-end, {json})""",
-        to_print=_CSV,
+        # binds no variable, so that two servers can be encoded in one function
+        to_json="""case {value} of
+    default -> <<"system defaults">>;
+    _ -> element(2, {ok, _} = ip_utils:to_binary({value}))
+end""",
+        from_json="""case {json} of
+    <<"system defaults">> -> default;
+    _ -> element(2, {ok, _} = ip_utils:to_ip4_address({json}))
+end""",
+        to_print="{json}",
     ),
     # GRI: Graph Resource Identifier
     "GriEntityType": ArgType(
@@ -206,6 +191,38 @@ end, {json})""",
 
 def resolve(type_ref: TypeRef) -> ArgType:
     """Return the Erlang of the type that a definition names."""
+    if type_ref.name == LIST and type_ref.element is not None:
+        return _list_type(resolve(type_ref.element))
     if type_ref.name not in ARG_TYPES:
         raise ValueError(f"The Erlang generator has no code for the type {type_ref.name}")
     return ARG_TYPES[type_ref.name]
+
+
+# a call of one function on the placeholder alone, which lists:map takes as `fun m:f/1`
+_CALL_RE: Final = re.compile(r"(\w+:\w+)\(\{(value|json)\}\)")
+# the variable of an element in a fun of lists:map; the generated code's own name
+LIST_ELEMENT_VAR: Final = "Element"
+
+
+def _list_type(element: ArgType) -> ArgType:
+    # the description prints a list as its JSON elements, comma-separated; a list itself
+    # prints by code, so a list of lists is refused here too
+    if element.fmt_control_sequence != "~ts" or not (
+        element.prints_json or (element.prints_value and not element.has_to_json_code)
+    ):
+        raise ValueError("A list's elements must print as their JSON form, with ~ts")
+    return ArgType(
+        fmt_control_sequence="~ts",
+        to_json=_map(element.to_json, "value") if element.has_to_json_code else _VALUE,
+        from_json=_map(element.from_json, "json") if element.has_from_json_code else _JSON,
+        to_print=_CSV,
+    )
+
+
+def _map(expression: str, placeholder: str) -> str:
+    call = _CALL_RE.fullmatch(expression)
+    if call and call.group(2) == placeholder:
+        return f"lists:map(fun {call.group(1)}/1, {{{placeholder}}})"
+    body = substitute(expression, {placeholder: LIST_ELEMENT_VAR})
+    indented = "\n".join(INDENT + line for line in body.split("\n"))
+    return f"lists:map(fun({LIST_ELEMENT_VAR}) ->\n{indented}\nend, {{{placeholder}}})"

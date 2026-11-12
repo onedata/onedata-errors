@@ -1,0 +1,18 @@
+id: lists
+class: INVALID_ARGUMENT
+args:
+  - name: noCode
+    type:
+      List: Binary
+  - name: callCode
+    type:
+      List: AtmStoreType
+  - name: funCode
+    type:
+      List: DnsServer
+  - name: nullableCallCode
+    type:
+      List: AtmTaskArgumentValueBuilderType
+    nullable: true
+description: >-
+  Lists: {noCode}, {callCode}, {funCode}, {nullableCallCode}.

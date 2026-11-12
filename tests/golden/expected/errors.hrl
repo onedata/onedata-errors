@@ -103,10 +103,17 @@
 
 
 %%--------------------------------------------------------------------
+%% lists errors
+%%--------------------------------------------------------------------
+-define(ERR_LISTS(NoCode, CallCode, FunCode, NullableCallCode), ?ERR(?ERR_LISTS_TYPE, {NoCode, CallCode, FunCode, NullableCallCode})).
+-define(ERR_LISTS(ErrorCtx, NoCode, CallCode, FunCode, NullableCallCode), ?ERR(?ERR_LISTS_TYPE, {NoCode, CallCode, FunCode, NullableCallCode}, ErrorCtx)).
+
+
+%%--------------------------------------------------------------------
 %% types errors
 %%--------------------------------------------------------------------
--define(ERR_ALL_TYPES(AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat), ?ERR(?ERR_ALL_TYPES_TYPE, {AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat})).
--define(ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat), ?ERR(?ERR_ALL_TYPES_TYPE, {AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat}, ErrorCtx)).
+-define(ERR_ALL_TYPES(AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat), ?ERR(?ERR_ALL_TYPES_TYPE, {AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat})).
+-define(ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat), ?ERR(?ERR_ALL_TYPES_TYPE, {AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat}, ErrorCtx)).
 
 
 %%--------------------------------------------------------------------

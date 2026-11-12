@@ -52,6 +52,13 @@
 
 
 %%--------------------------------------------------------------------
+%% lists errors
+%%--------------------------------------------------------------------
+-define(ERR_LISTS_ID, <<"lists">>).
+-define(ERR_LISTS_TYPE, od_error_lists).
+
+
+%%--------------------------------------------------------------------
 %% types errors
 %%--------------------------------------------------------------------
 -define(ERR_ALL_TYPES_ID, <<"allTypes">>).
@@ -86,6 +93,7 @@
     ?ERR_ERLANG_HOOKS_ID => ?ERR_ERLANG_HOOKS_TYPE,
     ?ERR_ERLANG_HTTP_CODE_ID => ?ERR_ERLANG_HTTP_CODE_TYPE,
     ?ERR_HEADERS_ID => ?ERR_HEADERS_TYPE,
+    ?ERR_LISTS_ID => ?ERR_LISTS_TYPE,
     ?ERR_ALL_TYPES_ID => ?ERR_ALL_TYPES_TYPE,
     ?ERR_NULLABLE_ID => ?ERR_NULLABLE_TYPE,
     ?ERR_NULLABLE_JSON_ID => ?ERR_NULLABLE_JSON_TYPE,

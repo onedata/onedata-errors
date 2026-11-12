@@ -4,7 +4,8 @@ args:
   - name: missingResultName
     type: Binary
   - name: receivedResultNames
-    type: Binaries
+    type:
+      List: Binary
 description: >-
   The lambda output has no value for the required result "{missingResultName}"; it has
   values for: {receivedResultNames}.

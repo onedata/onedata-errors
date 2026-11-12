@@ -4,7 +4,8 @@ args:
   - name: currentState
     type: Atom
   - name: allowedStates
-    type: Binaries
+    type:
+      List: Binary
 x-erl-to_json: |
   % TODO VFS-12556 Fix and simplify args encoding
   to_json(?ERR_FORBIDDEN_FOR_CURRENT_ARCHIVE_STATE(ErrorCtx, CurrentState, AllowedStates)) ->

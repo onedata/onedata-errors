@@ -16,6 +16,14 @@ def test_erlang_table_has_code_for_every_named_type_of_the_format() -> None:
     assert set(ARG_TYPES) == NAMED_TYPES
 
 
+@pytest.mark.parametrize(
+    "element", [TypeRef("Integer"), TypeRef("TokenType"), TypeRef("List", TypeRef("Binary"))]
+)
+def test_list_of_elements_not_printed_as_json_text_is_refused(element: TypeRef) -> None:
+    with pytest.raises(ValueError, match="must print as their JSON form"):
+        resolve(TypeRef("List", element))
+
+
 def test_type_without_erlang_code_is_refused() -> None:
     with pytest.raises(ValueError, match="no code for the type Nope"):
         resolve(TypeRef("Nope"))
