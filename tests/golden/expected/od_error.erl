@@ -67,6 +67,11 @@
     od_error_not_supported:t() | 
     od_error_timeout:t().
 
+-type hooks_error() ::
+    od_error_erlang_hooks:t() |
+    od_error_erlang_http_code:t() |
+    od_error_headers:t().
+
 -type types_error() ::
     od_error_all_types:t().
 
@@ -78,11 +83,13 @@
 
 -type error() ::
     deprecated_error() |
+    hooks_error() |
     types_error() |
     variants_error().
 
 -export_type([
     deprecated_error/0,
+    hooks_error/0,
     types_error/0,
     variants_error/0,
     error/0

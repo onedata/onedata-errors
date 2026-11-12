@@ -90,6 +90,19 @@
 
 
 %%--------------------------------------------------------------------
+%% hooks errors
+%%--------------------------------------------------------------------
+-define(ERR_ERLANG_HOOKS(Code), ?ERR(?ERR_ERLANG_HOOKS_TYPE, {Code})).
+-define(ERR_ERLANG_HOOKS(ErrorCtx, Code), ?ERR(?ERR_ERLANG_HOOKS_TYPE, {Code}, ErrorCtx)).
+
+-define(ERR_ERLANG_HTTP_CODE(Error), ?ERR(?ERR_ERLANG_HTTP_CODE_TYPE, {Error})).
+-define(ERR_ERLANG_HTTP_CODE(ErrorCtx, Error), ?ERR(?ERR_ERLANG_HTTP_CODE_TYPE, {Error}, ErrorCtx)).
+
+-define(ERR_HEADERS(Key), ?ERR(?ERR_HEADERS_TYPE, {Key})).
+-define(ERR_HEADERS(ErrorCtx, Key), ?ERR(?ERR_HEADERS_TYPE, {Key}, ErrorCtx)).
+
+
+%%--------------------------------------------------------------------
 %% types errors
 %%--------------------------------------------------------------------
 -define(ERR_ALL_TYPES(AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat), ?ERR(?ERR_ALL_TYPES_TYPE, {AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat})).

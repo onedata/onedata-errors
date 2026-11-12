@@ -39,6 +39,19 @@
 
 
 %%--------------------------------------------------------------------
+%% hooks errors
+%%--------------------------------------------------------------------
+-define(ERR_ERLANG_HOOKS_ID, <<"erlangHooks">>).
+-define(ERR_ERLANG_HOOKS_TYPE, od_error_erlang_hooks).
+
+-define(ERR_ERLANG_HTTP_CODE_ID, <<"erlangHttpCode">>).
+-define(ERR_ERLANG_HTTP_CODE_TYPE, od_error_erlang_http_code).
+
+-define(ERR_HEADERS_ID, <<"headers">>).
+-define(ERR_HEADERS_TYPE, od_error_headers).
+
+
+%%--------------------------------------------------------------------
 %% types errors
 %%--------------------------------------------------------------------
 -define(ERR_ALL_TYPES_ID, <<"allTypes">>).
@@ -70,6 +83,9 @@
     ?ERROR_NOT_FOUND_ID => ?ERROR_NOT_FOUND_TYPE,
     ?ERROR_NOT_SUPPORTED_ID => ?ERROR_NOT_SUPPORTED_TYPE,
     ?ERROR_TIMEOUT_ID => ?ERROR_TIMEOUT_TYPE,
+    ?ERR_ERLANG_HOOKS_ID => ?ERR_ERLANG_HOOKS_TYPE,
+    ?ERR_ERLANG_HTTP_CODE_ID => ?ERR_ERLANG_HTTP_CODE_TYPE,
+    ?ERR_HEADERS_ID => ?ERR_HEADERS_TYPE,
     ?ERR_ALL_TYPES_ID => ?ERR_ALL_TYPES_TYPE,
     ?ERR_NULLABLE_ID => ?ERR_NULLABLE_TYPE,
     ?ERR_NULLABLE_JSON_ID => ?ERR_NULLABLE_JSON_TYPE,

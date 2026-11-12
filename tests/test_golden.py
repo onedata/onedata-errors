@@ -1,8 +1,10 @@
 """The files generated of the fixture definitions in tests/golden, against the expected ones.
 
 `definitions/types` has an argument of every type; `definitions/variants` has, plain, nullable
-and with `print_if_null`, an argument for each way of encoding to JSON and of printing. The
-headers, `od_error.erl` and `errors.erl` are compared too: every service includes them.
+and with `print_if_null`, an argument for each way of encoding to JSON and of printing;
+`definitions/hooks` has the keys that only the Erlang generator reads (`x-erl-*`, an
+`http_code` in Erlang) and a quote in a printed description. The headers, `od_error.erl` and
+`errors.erl` are compared too: every service includes them.
 """
 
 from __future__ import annotations
