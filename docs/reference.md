@@ -22,8 +22,8 @@ source_modules:
   - ctool/src/automation/workflow_schema/atm_task_argument_value_builder.erl
   - ctool/src/utils/ip_utils.erl
 source_commits:
-  onedata-errors: 6539e92
-  ctool: ece285af
+  onedata-errors: 64445bd
+  ctool: 729770e6
 ---
 
 # Error definitions
@@ -433,7 +433,10 @@ by its version:
 
 <sub>source: `onedata-errors/retired.yaml`,
 `onedata-errors/tests/frozen_errors.yaml`,
-`onedata-errors/tests/test_definitions.py#test_retired_ids_are_not_reused`</sub>
+`onedata-errors/tests/stable_values.yaml`,
+`onedata-errors/tests/test_definitions.py#test_retired_ids_are_not_reused`,
+`#test_frozen_errors_keep_their_id_and_details`,
+`#test_argument_types_and_errnos_are_recorded`</sub>
 
 What a client can rely on between versions:
 
