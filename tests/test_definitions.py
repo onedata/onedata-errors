@@ -494,8 +494,27 @@ def test_version_is_unknown_without_git(tmp_path: Path, monkeypatch: pytest.Monk
     [
         ("  - name: errorCtx\n    type: Binary\n", "ErrorCtx, which the generated code uses"),
         (
+            "  - name: errorCtxJson\n    type: Binary\n",
+            "ErrorCtxJson, which the generated code uses",
+        ),
+        ("  - name: odError\n    type: Binary\n", "OdErrorJson, which the generated code uses"),
+        ("  - name: details\n    type: Binary\n", "DetailsJson, which the generated code uses"),
+        ("  - name: element\n    type: Binary\n", "Element, which the generated code uses"),
+        (
             "  - name: key\n    type: Binary\n  - name: keyJson\n    type: Binary\n",
             "KeyJson, which argument 'key' uses",
+        ),
+        (
+            "  - name: key\n    type: Binary\n  - name: keyPrint\n    type: Binary\n",
+            "KeyPrint, which argument 'key' uses",
+        ),
+        (
+            "  - name: key\n    type: Binary\n  - name: keyJsonTmp\n    type: Binary\n",
+            "KeyJsonTmp, which argument 'key' uses",
+        ),
+        (
+            "  - name: key\n    type: Binary\n  - name: keyPrintTmp\n    type: Binary\n",
+            "KeyPrintTmp, which argument 'key' uses",
         ),
     ],
 )
