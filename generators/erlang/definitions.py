@@ -37,7 +37,8 @@ DEFINITION_KEYS: Final = frozenset(
 )
 ARG_KEYS: Final = frozenset({"name", "type", "nullable", "print_if_null"})
 
-# an argument's name is a key of the JSON's details, and a variable of a generator's code
+# an argument's name is a key of the JSON's details, and a variable of a generator's code;
+# an error's id, which goes into Erlang and JSON as it is, keeps to the same pattern
 ARG_NAME_RE: Final = re.compile(r"[a-z][A-Za-z0-9]*")
 HEADERS_KEYS: Final = frozenset({"include", "macros"})
 MACRO_KEYS: Final = frozenset({"alias", "ref", "fmt_control_sequence"})
