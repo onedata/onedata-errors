@@ -569,8 +569,7 @@ submodule with the regenerated files:
      `http_code_and_errno_test_/0` with the new code and errno.
 5. Commit the bump together with the regenerated files.
 
-A service gets the change when it moves its ctool ref, in `rebar.config` and
-`rebar.lock`.
+A service gets the change when it moves its ctool ref.
 
 ## Adding a POSIX error code
 
