@@ -231,6 +231,14 @@ def test_invalid_definition_is_refused(definition: str, message: str, tmp_path: 
         ("- id: tookTooLong\n", "holds no map of keys"),
         ("class: UNAVAILABLE\ndescription: Took too long.\n", "has no 'id'"),
         ("id: 5\nclass: UNAVAILABLE\ndescription: Took too long.\n", "'id' in .* must be text"),
+        (
+            "id: 'took\"Long'\nclass: UNAVAILABLE\ndescription: Took too long.\n",
+            r"'id' 'took\"Long' in .*took_too_long\.yaml isn't camelCase",
+        ),
+        (
+            "id: tookZażółć\nclass: UNAVAILABLE\ndescription: Took too long.\n",
+            r"'id' 'tookZażółć' in .*took_too_long\.yaml isn't camelCase",
+        ),
         ("id: tookTooLong\nclass: UNAVAILABLE\n", "has no 'description'"),
         ("id: tookTooLong\nclass: UNAVAILABLE\ndescription:\n", "has no description"),
         ("id: tookTooLong\nclass: UNAVAILABLE\ndescription: [a]\n", "must be text"),

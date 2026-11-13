@@ -312,6 +312,12 @@ def _check_structure(yaml_data: Any, path: str) -> None:
             raise ValueError(f"{path} has no '{key}'")
     if not isinstance(yaml_data["id"], str) or not yaml_data["id"]:
         raise ValueError(f"'id' in {path} must be text")
+    # the id goes into Erlang and JSON as it is, and clients match it as a key
+    if not ARG_NAME_RE.fullmatch(yaml_data["id"]):
+        raise ValueError(
+            f"'id' {yaml_data['id']!r} in {path} isn't camelCase: "
+            "a lowercase letter, then letters and digits"
+        )
     if not isinstance(yaml_data.get("args", []), list):
         raise ValueError(f"'args' in {path} must be a list")
     # a value of another kind would end in a TypeError without the file, or pass unchecked

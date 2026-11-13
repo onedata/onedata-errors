@@ -5,7 +5,8 @@ nullable and with `print_if_null`, an argument for each way of encoding to JSON 
 printing; `definitions/hooks` has the keys that only the Erlang generator reads (`x-erl-*`, an
 `http_code` in Erlang) and a quote in a printed description; `definitions/lists` and
 `definitions/enums` have the types with a parameter; `definitions/texts` has backslashes,
-quotes and characters beyond ASCII in every text that a definition puts into Erlang. The
+quotes and characters beyond ASCII in every free text that a definition puts into Erlang (an
+`id` is camelCase, which the loader checks). The
 headers, `od_error.erl` and `errors.erl` are compared too: every service includes them.
 """
 
