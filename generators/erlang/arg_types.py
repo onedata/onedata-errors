@@ -125,11 +125,12 @@ end""",
 end""",
         to_print="{json}",
     ),
-    # only an errno of errors:posix_codes/0 is encoded; any other value raises
+    # only an errno of errors:posix_codes/0 is encoded; any other value raises, naming it
     "Errno": ArgType(
         fmt_control_sequence="~ts",
         to_json="""case errors:is_posix_code({value}) of
-    true -> erlang:atom_to_binary({value}, utf8)
+    true -> erlang:atom_to_binary({value}, utf8);
+    false -> error({not_a_posix_code, {value}})
 end""",
         from_json="""case errors:is_posix_code(erlang:binary_to_existing_atom({json}, utf8)) of
     true -> erlang:binary_to_existing_atom({json}, utf8)

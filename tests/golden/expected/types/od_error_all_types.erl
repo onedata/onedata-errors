@@ -46,7 +46,8 @@ to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreTy
         _ -> element(2, {ok, _} = ip_utils:to_binary(DnsServer))
     end,
     ErrnoJson = case errors:is_posix_code(Errno) of
-        true -> erlang:atom_to_binary(Errno, utf8)
+        true -> erlang:atom_to_binary(Errno, utf8);
+        false -> error({not_a_posix_code, Errno})
     end,
     GriEntityTypeJson = gri:serialize_type(GriEntityType),
     InviteTokenTypeJson = token_type:invite_type_to_str(InviteTokenType),
