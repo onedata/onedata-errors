@@ -14,7 +14,7 @@ import pytest
 import yaml
 
 from generators.erlang import definitions, gen_erl
-from generators.erlang.constants import ERROR_CLASSES, HTTP_CODE_TO_MACRO
+from generators.erlang.constants import ERRNOS, ERROR_CLASSES, HTTP_CODE_TO_MACRO
 from generators.erlang.definitions import OdError, TypeRef, load_definitions, parse_type
 from generators.erlang.od_error import http_code_type
 
@@ -65,6 +65,22 @@ def test_frozen_errors_keep_their_id_and_details(od_errors: list[OdError]) -> No
     frozen = {e.id: sorted(arg.name for arg in e.args) for e in od_errors if e.frozen}
 
     assert frozen == {id: sorted(keys) for id, keys in pattern.items()}
+
+
+def test_enum_values_and_errnos_are_recorded(od_errors: list[OdError]) -> None:
+    recorded = yaml.safe_load((REPO_ROOT / "tests" / "stable_values.yaml").read_text("utf-8"))
+    enums: dict[str, dict[str, list[str]]] = {}
+    for error in od_errors:
+        for arg in error.args:
+            values = _enum_values(arg.type)
+            if values:
+                enums.setdefault(error.id, {})[arg.name] = sorted(values)
+
+    assert enums == {
+        id: {arg: sorted(values) for arg, values in args.items()}
+        for id, args in recorded["enums"].items()
+    }
+    assert sorted(ERRNOS) == sorted(recorded["errnos"])
 
 
 def test_overrides_of_class_defaults_are_listed(od_errors: list[OdError]) -> None:
@@ -569,3 +585,10 @@ def _write_definition(root: Path, definition: str) -> str:
 def _generate_module(root: Path, definition: str) -> str:
     files = gen_erl.generate(_write_definition(root, definition), "test")
     return files["types/general/od_error_took_too_long.erl"]
+
+
+def _enum_values(type_ref: TypeRef) -> tuple[str, ...]:
+    # a list of an enum carries the enum's values in its element
+    while type_ref.name == "List" and type_ref.element is not None:
+        type_ref = type_ref.element
+    return type_ref.values if type_ref.name == "Enum" else ()
