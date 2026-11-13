@@ -173,6 +173,7 @@ def test_hint_goes_to_json_next_to_description(tmp_path: Path) -> None:
         ("http_code: ' '\n", "'http_code'.*no Erlang code"),
         ("class: UNAVAILABLE\nargs: operation\n", r"'args' in .*took_too_long\.yaml"),
         ("class: UNAVAILABLE\nhnit: Retry.\n", r"Unknown key 'hnit' in .*took_too_long\.yaml"),
+        ("class: UNAVAILABLE\nhnit: Retry.\n1: x\n", r"Unknown key '1' in .*took_too_long\.yaml"),
         (
             "class: UNAVAILABLE\nargs:\n  - name: operation\n    type: Binary\n    nulable: true\n",
             r"Unknown key 'nulable' in argument 'operation'\. .*took_too_long\.yaml",

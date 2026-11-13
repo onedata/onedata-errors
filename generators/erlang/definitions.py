@@ -328,7 +328,8 @@ def _check_structure(yaml_data: Any, path: str) -> None:
 
 
 def _check_keys(data: dict[str, Any], allowed: frozenset[str], where: str) -> None:
-    unknown = sorted(set(data) - allowed)
+    # YAML reads a key such as 1 or yes as a number or a boolean, which doesn't sort with text
+    unknown = sorted(set(data) - allowed, key=str)
     if unknown:
         known = ", ".join(sorted(allowed))
         raise ValueError(f"Unknown key '{unknown[0]}' {where}. Known keys: {known}")
