@@ -49,9 +49,7 @@ change to the generator's code also needs the checks of
 An error is one YAML file. To add one:
 
 1. Create the file where [it belongs](#where-the-file-goes), with the
-   [fields](docs/reference.md#a-definition) of the error. Each argument of
-   the error also gets its type in `tests/stable_values.yaml`; see
-   [Changing an existing error](#changing-an-existing-error).
+   [fields](docs/reference.md#a-definition) of the error.
 2. [Choose its class](#choosing-a-class).
 3. [Write its description](#writing-the-description), and
    [a hint](#writing-a-hint) when there's one thing the client can do.
@@ -230,25 +228,6 @@ promises a client between versions. What that takes here:
   to be made in a release that breaks compatibility or with a note in the
   release notes on what a service of the other version does with the new
   values; see the reference's [Stability](docs/reference.md#stability).
-- **`tests/stable_values.yaml` records the type of every argument of the
-  errors in `definitions/`, and the codes of `ERRNOS`**, and a test compares
-  it with the definitions and with `ERRNOS`. The file changes in the same
-  pull request as a change to anything it records, where the review sees the
-  change:
-  - an argument added, removed, or renamed, with its error or alone;
-  - an argument's type changed;
-  - a value of an `Enum` or of `ERRNOS` added, removed, or renamed.
-
-  Under `arguments`, an argument goes under the error's `id`, by its `name`,
-  with its type written as in the definition, an `Enum` with its values:
-
-  ```yaml
-  arguments:
-    nodeNotCompatible:
-      hostname: Binary
-      clusterType: {Enum: [onezone, oneprovider]}
-  ```
-
 - **A new argument of a type printed as a number or a term stays out of the
   description.** It has to be `nullable`, and the generator refuses an
   argument of such a type in a description, unless the error builds its JSON
@@ -625,9 +604,8 @@ its way from a storage helper to Oneclient it passes the NIF,
       it doesn't find reaches op-worker as an atom made of the error's message
       text. That atom isn't a POSIX code, and op-worker answers Oneclient with
       `EAGAIN`.
-- [ ] `ERRNOS`, which `errors:is_posix_code/1` is generated from; its copy
-      under `errnos` in `tests/stable_values.yaml`; and the code's HTTP
-      status code in `definitions/posix/posix.yaml`, described in
+- [ ] `ERRNOS`, which `errors:is_posix_code/1` is generated from, and the
+      code's HTTP status code in `definitions/posix/posix.yaml`, described in
       the reference's [table for
       `posix`](docs/reference.md#errors-partly-written-in-erlang). The file
       gives 400 to a code that it doesn't name, so add a clause when another
