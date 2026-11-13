@@ -1,14 +1,300 @@
-# The values that a service of another version may already send: the values of every
-# Enum argument, and the POSIX codes of the Errno type (ERRNOS in constants.py). A value
-# is added freely, here too; one is removed or renamed only in a release that breaks
-# compatibility with the older ones (docs/reference.md, "Stability"), since a service
-# that lacks the value reads an error with it as unrecognized. test_definitions.py
-# compares this file with the definitions and ERRNOS.
-enums:
+# What a service of another version may already read: the type of every argument, as
+# the definitions name it (an Enum with its values), and the POSIX codes of the Errno
+# type (ERRNOS in constants.py). Which changes to them are allowed, and when, is in
+# docs/reference.md, "Stability". test_definitions.py compares this file with the
+# definitions and ERRNOS, so a change to either edits this file too.
+arguments:
+  atmDataTypeUnverified:
+    value: Json
+    expType: AtmDataType
+  atmDataValueConstraintUnverified:
+    value: Json
+    type: AtmDataType
+    valueConstraints: Json
+  atmInvalidStatusTransition:
+    prevStatus: Atom
+    newStatus: Atom
+  atmJobBatchCrashed:
+    reason: Binary
+  atmJobBatchWithdrawn:
+    reason: Binary
+  atmLambdaConfigBadValue:
+    parameterName: Binary
+    specificError: OnedataError
+  atmLambdaInUse:
+    atmWorkflowSchemas: {List: Binary}
+  atmLaneEmpty:
+    atmLaneSchemaId: Binary
+  atmLaneExecutionCreationFailed:
+    atmLaneSchemaId: Binary
+    specificError: OnedataError
+  atmLaneExecutionInitiationFailed:
+    atmLaneSchemaId: Binary
+    specificError: OnedataError
+  atmOpenfaasQueryFailed:
+    reason: Binary
+  atmParallelBoxEmpty:
+    atmParallelBoxSchemaId: Binary
+  atmParallelBoxExecutionCreationFailed:
+    atmParallelBoxSchemaId: Binary
+    specificError: OnedataError
+  atmParallelBoxExecutionInitiationFailed:
+    atmParallelBoxSchemaId: Binary
+    specificError: OnedataError
+  atmStoreContentNotSet:
+    atmStoreSchemaId: Binary
+  atmStoreCreationFailed:
+    atmStoreSchemaId: Binary
+    specificError: OnedataError
+  atmStoreFrozen:
+    atmStoreSchemaId: Binary
+  atmStoreNotFound:
+    atmStoreSchemaId: Binary
+  atmStoreTypeDisallowed:
+    atmStoreSchemaId: Binary
+    allowed: {List: AtmStoreType}
+  atmTaskArgMapperForNonexistentLambdaArg:
+    argument: Binary
+  atmTaskArgMapperForRequiredLambdaArgMissing:
+    argument: Binary
+  atmTaskArgMapperIteratedItemQueryFailed:
+    value: Json
+    query: Json
+  atmTaskArgMapperUnsupportedValueBuilder:
+    type: AtmTaskArgumentValueBuilderType
+    supported: {List: AtmTaskArgumentValueBuilderType}
+  atmTaskArgMappingFailed:
+    argument: Binary
+    specificError: OnedataError
+  atmTaskExecutionCreationFailed:
+    atmTaskSchemaId: Binary
+    specificError: OnedataError
+  atmTaskExecutionInitiationFailed:
+    atmTaskSchemaId: Binary
+    specificError: OnedataError
+  atmTaskResultDispatchFailed:
+    atmStoreSchemaId: Binary
+    specificError: OnedataError
+  atmTaskResultMappingFailed:
+    result: Binary
+    specificError: OnedataError
+  atmTaskResultMissing:
+    missingResultName: Binary
+    receivedResultNames: {List: Binary}
+  autoStorageImportNotSupported:
+    storageId: Binary
+    supportedStorages: {List: Binary}
+    supportedObjectStorages: {List: Binary}
+  badConsumerToken:
+    tokenError: OnedataError
+  badData:
+    key: Binary
+    specificErrorOrHint: Binary
+  badIdpAccessToken:
+    idp: Atom
+  badMessage:
+    message: Binary
+  badServiceToken:
+    tokenError: OnedataError
+  badValueAmbiguousId:
+    key: Binary
+  badValueBoolean:
+    key: Binary
+  badValueCaveat:
+    caveat: Json
+  badValueEmpty:
+    key: Binary
+  badValueFloat:
+    key: Binary
+  badValueIPv4Address:
+    key: Binary
+  badValueIdNotFound:
+    key: Binary
+  badValueIdentifier:
+    key: Binary
+  badValueIdentifierOccupied:
+    key: Binary
+  badValueInteger:
+    key: Binary
+  badValueInviteType:
+    key: Binary
+  badValueJSON:
+    key: Binary
+  badValueListNotAllowed:
+    key: Binary
+    allowed: {List: Binary}
+  badValueListOfIPv4Addresses:
+    key: Binary
+  badValueListOfStrings:
+    key: Binary
+  badValueName:
+    key: Binary
+  badValueNotAllowed:
+    key: Binary
+    allowed: {List: Binary}
+  badValueNotInRange:
+    key: Binary
+    low: Integer
+    high: Integer
+  badValueOctal:
+    key: Binary
+  badValueString:
+    key: Binary
+  badValueTextTooLarge:
+    key: Binary
+    limit: Integer
+  badValueTimeSeriesCollectionConflictingMetricConfig:
+    timeSeriesName: Binary
+    metricName: Binary
+    existingMetricConfig: MetricConfig
+    conflictingMetricConfig: MetricConfig
+  badValueToken:
+    key: Binary
+    tokenError: OnedataError
+  badValueTokenType:
+    key: Binary
+  badValueTooHigh:
+    key: Binary
+    limit: Integer
+  badValueTooLow:
+    key: Binary
+    limit: Integer
+  badValueXML:
+    key: Binary
+  badVersion:
+    supportedVersions: {List: Binary}
+  cannotDeleteEntity:
+    entityType: GriEntityType
+    entityId: Binary
+  cannotRemoveLastOwner:
+    entityType: GriEntityType
+    entityId: Binary
+  dnsServersUnreachable:
+    servers: {List: DnsServer}
+  errorOnNodes:
+    error: OnedataError
+    hostnames: {List: Binary}
+  externalServiceOperationFailed:
+    serviceName: Binary
+  fileAccess:
+    path: Binary
+    errno: Atom
+  forbiddenForCurrentArchiveState:
+    currentState: Atom
+    allowedStates: {List: Binary}
+  guiPackageUnverified:
+    shaSum: Binary
+  illegalSupportStageTransition:
+    currentProviderStage: ProviderSupportStage
+    currentStorageStage: StorageSupportStage
+  internalServerError:
+    reference: Binary
+  invalidQosExpression:
+    reason: Binary
+  inviteTokenConsumerInvalid:
+    consumer: AaiSubject
+  inviteTokenTargetIdInvalid:
+    id: Binary
+  letsEncryptResponse:
+    problemDocument: Json
+    errorMessage: Binary
+  limitReached:
+    limit: Integer
+    resourceDescription: Binary
+  missingAtLeastOneValue:
+    keys: {List: Binary}
+  missingRequiredValue:
+    key: Binary
+  nestedArchiveDeletionForbidden:
+    parentArchiveId: Binary
+  noConnectionToClusterNode:
+    nodeName: Binary
+  noConnectionToNewNode:
+    hostname: Binary
+  noConnectionToOnezone:
+    zoneDomain: Binary
+  noConnectionToPeerOneprovider:
+    providerId: Binary
+    providerDomain: Binary
+  noServiceNodes:
+    service: Binary
+  nodeAlreadyInCluster:
+    hostname: Binary
   nodeNotCompatible:
-    clusterType: [onezone, oneprovider]
+    hostname: Binary
+    clusterType: {Enum: [onezone, oneprovider]}
+  notALocalStorageSupportingSpace:
+    providerId: Binary
+    storageId: Binary
+    spaceId: Binary
+  notAnAccessToken:
+    received: TokenType
+  notAnIdentityToken:
+    received: TokenType
+  notAnInviteToken:
+    expectedInviteType: InviteTokenType
+    received: TokenType
+  posix:
+    errno: Errno
+  relationAlreadyExists:
+    childType: GriEntityType
+    childId: Binary
+    parentType: GriEntityType
+    parentId: Binary
+  relationDoesNotExist:
+    childType: GriEntityType
+    childId: Binary
+    parentType: GriEntityType
+    parentId: Binary
+  requiresImportedStorage:
+    storageId: Binary
+  requiresNonImportedStorage:
+    storageId: Binary
+  requiresPosixCompatibleStorage:
+    storageId: Binary
+    posixCompatibleStorages: {List: Binary}
+  requiresReadonlyStorage:
+    storageIdOrType: Binary
+  spaceAlreadySupportedWithImportedStorage:
+    spaceId: Binary
+    storageId: Binary
+  spaceMembershipReminderTooSoon:
+    spaceId: Binary
+    reminderAllowedAt: Binary
+  spaceMembershipRequestRecentlyRejected:
+    spaceId: Binary
+    nextRequestAllowedAt: Binary
+  spaceNotSupportedBy:
+    spaceId: Binary
+    providerId: Binary
+  statOperationNotSupported:
+    storageId: Binary
+  storageImportNotSupported:
+    storageId: Binary
+    objectStorages: {List: Binary}
   storageTestFailed:
-    operation: [access, create, write, read, remove]
+    operation: {Enum: [access, create, write, read, remove]}
+  timeSeriesCollectionMissingLayout:
+    missingLayout: TscLayout
+  timeSeriesCollectionTooManyMetrics:
+    limit: Integer
+  tokenCaveatUnknown:
+    caveat: Binary
+  tokenCaveatUnverified:
+    caveat: UnverifiedCaveat
+  tokenServiceForbidden:
+    service: AaiService
+  tokenTimeCaveatRequired:
+    maxTtl: Integer
+  tokenTooLarge:
+    limit: Integer
+  unauthorized:
+    authError: OnedataError
+  viewNotExistsOn:
+    providerId: Binary
+  viewQueryFailed:
+    category: Binary
+    description: Binary
 errnos:
   - E2BIG
   - EACCES

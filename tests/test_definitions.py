@@ -67,18 +67,17 @@ def test_frozen_errors_keep_their_id_and_details(od_errors: list[OdError]) -> No
     assert frozen == {id: sorted(keys) for id, keys in pattern.items()}
 
 
-def test_enum_values_and_errnos_are_recorded(od_errors: list[OdError]) -> None:
+def test_argument_types_and_errnos_are_recorded(od_errors: list[OdError]) -> None:
     recorded = yaml.safe_load((REPO_ROOT / "tests" / "stable_values.yaml").read_text("utf-8"))
-    enums: dict[str, dict[str, list[str]]] = {}
-    for error in od_errors:
-        for arg in error.args:
-            values = _enum_values(arg.type)
-            if values:
-                enums.setdefault(error.id, {})[arg.name] = sorted(values)
+    types = {
+        error.id: {arg.name: _comparable(arg.type) for arg in error.args}
+        for error in od_errors
+        if error.args
+    }
 
-    assert enums == {
-        id: {arg: sorted(values) for arg, values in args.items()}
-        for id, args in recorded["enums"].items()
+    assert types == {
+        id: {name: _comparable(parse_type(type_yaml)) for name, type_yaml in args.items()}
+        for id, args in recorded["arguments"].items()
     }
     assert sorted(ERRNOS) == sorted(recorded["errnos"])
 
@@ -616,8 +615,8 @@ def _generate_module(root: Path, definition: str) -> str:
     return files["types/general/od_error_took_too_long.erl"]
 
 
-def _enum_values(type_ref: TypeRef) -> tuple[str, ...]:
-    # a list of an enum carries the enum's values in its element
-    while type_ref.name == "List" and type_ref.element is not None:
-        type_ref = type_ref.element
-    return type_ref.values if type_ref.name == "Enum" else ()
+def _comparable(type_ref: TypeRef) -> TypeRef:
+    # the order of an enum's values doesn't reach the JSON
+    if type_ref.element is not None:
+        return TypeRef(type_ref.name, element=_comparable(type_ref.element))
+    return TypeRef(type_ref.name, values=tuple(sorted(type_ref.values)))
