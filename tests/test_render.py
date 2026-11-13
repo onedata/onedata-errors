@@ -8,7 +8,7 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 
 import pytest
 
-from generators.erlang.render import fill_template, substitute
+from generators.erlang.render import binary_literal, fill_template, substitute
 
 
 def test_template_without_a_given_key_stops_the_generator() -> None:
@@ -33,3 +33,9 @@ def test_value_put_in_is_not_searched_again() -> None:
 
 def test_no_values_leave_the_text() -> None:
     assert substitute("{a}", {}) == "{a}"
+
+
+def test_binary_literal_of_text_beyond_ascii_is_utf8() -> None:
+    # erlc compiles <<"zażółć">> without a warning, keeping only each character's low byte
+    assert binary_literal("zażółć") == '<<"zażółć"/utf8>>'
+    assert binary_literal("plain") == '<<"plain">>'

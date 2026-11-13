@@ -54,6 +54,14 @@ def test_expression_tells_whether_it_has_code() -> None:
     assert (coded.prints_value, coded.prints_json) == (False, True)
 
 
+def test_enum_quotes_a_value_that_erlang_reads_as_a_keyword() -> None:
+    enum = resolve(TypeRef("Enum", values=("begin", "write")))
+
+    assert "'begin' -> <<\"begin\">>" in enum.to_json
+    assert "<<\"begin\">> -> 'begin'" in enum.from_json
+    assert ' write -> <<"write">>' in enum.to_json
+
+
 def test_print_if_null_requires_a_nullable_argument() -> None:
     with pytest.raises(ValueError, match="authError"):
         _load_arg({"name": "authError", "type": "Binary", "print_if_null": "no details"})
