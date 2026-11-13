@@ -125,7 +125,6 @@ end""",
 end""",
         to_print="{json}",
     ),
-    # GRI: Graph Resource Identifier
     # only an errno of errors:posix_codes/0 is encoded; any other value raises
     "Errno": ArgType(
         fmt_control_sequence="~ts",
@@ -137,6 +136,7 @@ end""",
 end""",
         to_print="{json}",
     ),
+    # GRI: Graph Resource Identifier
     "GriEntityType": ArgType(
         fmt_control_sequence="~ts",
         to_json="gri:serialize_type({value})",
@@ -252,7 +252,7 @@ def _enum_type(values: tuple[str, ...]) -> ArgType:
 
 def _map(expression: str, placeholder: str) -> str:
     call = _CALL_RE.fullmatch(expression)
-    if call and call.group(2) == placeholder:
+    if call:
         return f"lists:map(fun {call.group(1)}/1, {{{placeholder}}})"
     body = substitute(expression, {placeholder: LIST_ELEMENT_VAR})
     indented = "\n".join(INDENT + line for line in body.split("\n"))

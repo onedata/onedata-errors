@@ -15,7 +15,8 @@ from .definitions import OdError, OdErrorGroup, description_placeholders
 from .render import binary_literal, escape_text, fill_template, substitute
 
 # The Erlang variables that the code derives from an argument's name, and those it names
-# itself: two equal ones would clash in a module, which only ctool's compile would show
+# itself: two equal ones would clash in a module, and most such clashes compile, then fail
+# with a badmatch when the error is encoded or decoded
 ARG_VAR_SUFFIXES: Final = ("", "Json", "Print", "JsonTmp", "PrintTmp")
 GENERATED_VARS: Final = frozenset(
     {"ErrorCtx", "ErrorCtxJson", "OdErrorJson", "DetailsJson", LIST_ELEMENT_VAR}

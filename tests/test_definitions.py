@@ -477,8 +477,9 @@ def test_tilde_in_description_is_escaped_in_format_string(tmp_path: Path) -> Non
     assert '"Took ~~5 s for ~ts."' in module
 
 
-def test_braces_that_name_no_argument_are_printed_as_they_are(tmp_path: Path) -> None:
-    # only a {name} of an argument or a macro is a placeholder; other braces are text
+def test_braces_around_more_than_a_word_are_printed_as_they_are(tmp_path: Path) -> None:
+    # a {word} names an argument or a macro, and the loader refuses one that names nothing;
+    # braces around more than a word are text
     module = _generate_module(
         tmp_path,
         "args:\n"
