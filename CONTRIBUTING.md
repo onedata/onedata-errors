@@ -49,7 +49,10 @@ change to the generator's code also needs the checks of
 An error is one YAML file. To add one:
 
 1. Create the file where [it belongs](#where-the-file-goes), with the
-   [fields](docs/reference.md#a-definition) of the error.
+   [fields](docs/reference.md#a-definition) of the error. An argument of an
+   `Enum` type, or of a `List` of one, also gets its values in
+   `tests/stable_values.yaml`; see
+   [Changing an existing error](#changing-an-existing-error).
 2. [Choose its class](#choosing-a-class).
 3. [Write its description](#writing-the-description), and
    [a hint](#writing-a-hint) when there's one thing the client can do.
@@ -75,8 +78,9 @@ the extension `.yaml`, for example
 
 The file name becomes the name of the error's macro (`?ERR_<NAME>`) and of its
 module (`od_error_<name>`), so it has to be unique across the categories. The
-`id` is separate: use the file name converted to camelCase, as most definitions
-do, though nothing enforces it.
+`id` is separate, and the generator refuses one that isn't camelCase: use the
+file name converted to camelCase, as most definitions do, though nothing checks
+that the two match.
 
 Each error also has the macros `?ERR_<NAME>_ID` and `?ERR_<NAME>_TYPE`, so the
 generator refuses a file named after another error's file with `_id` or
@@ -214,11 +218,33 @@ promises a client between versions. What that takes here:
   when the older services have it `nullable`. A `frozen` error changes
   neither: a test compares `tests/frozen_errors.yaml` with the definitions
   marked `frozen: true`.
-- **A value may be added to an `Enum`**, and a service whose definition of
-  the argument has the `Enum` without that value reads an error with it as
-  unrecognized. A value is removed or renamed only in a release that breaks
-  compatibility with the older ones; see the reference's
+- **A value may be added to an `Enum` or to `ERRNOS`**, and a service whose
+  definition of the argument has the `Enum` without that value reads an error
+  with it as unrecognized; for `ERRNOS`, see
+  [Adding a POSIX error code](#adding-a-posix-error-code). A value is removed
+  or renamed only in a release that breaks compatibility with the older ones,
+  or with a note in the release notes on what a service of the other version
+  does with the value; see the reference's
   [Stability](docs/reference.md#stability).
+- **`tests/stable_values.yaml` records the values of every `Enum` argument
+  and the codes of `ERRNOS`**, and a test compares it with the definitions
+  and with `ERRNOS`. The file changes in the same pull request, where the
+  review sees the change, when an argument of an `Enum` type (or of a `List`
+  of one) is added or removed, with its error or alone, or when a value is
+  added, removed, or renamed. An argument's values go under the error's `id`
+  and the argument's `name`:
+
+  ```yaml
+  enums:
+    storageTestFailed:
+      operation: [access, create, write, read, remove]
+  ```
+
+- **An argument's type stays as it is when a change would give the argument
+  other values in the JSON.** If the change is needed, it goes to the team,
+  to be made in a release that breaks compatibility or with a note in the
+  release notes on what a service of the other version does with the new
+  values; see the reference's [Stability](docs/reference.md#stability).
 - **A new argument of a type printed as a number or a term stays out of the
   description.** It has to be `nullable`, and the generator refuses an
   argument of such a type in a description, unless the error builds its JSON
@@ -595,8 +621,9 @@ its way from a storage helper to Oneclient it passes the NIF,
       it doesn't find reaches op-worker as an atom made of the error's message
       text. That atom isn't a POSIX code, and op-worker answers Oneclient with
       `EAGAIN`.
-- [ ] `ERRNOS`, which `errors:is_posix_code/1` is generated from, and the
-      code's HTTP status code in `definitions/posix/posix.yaml`, described in
+- [ ] `ERRNOS`, which `errors:is_posix_code/1` is generated from; its copy
+      under `errnos` in `tests/stable_values.yaml`; and the code's HTTP
+      status code in `definitions/posix/posix.yaml`, described in
       the reference's [table for
       `posix`](docs/reference.md#errors-partly-written-in-erlang). The file
       gives 400 to a code that it doesn't name, so add a clause when another

@@ -15,8 +15,8 @@ source_modules:
   - onedata-errors/generators/erlang/templates
   - ctool/scripts/generate_errors.sh
 source_commits:
-  onedata-errors: 9493724
-  ctool: d5abc9f0
+  onedata-errors: 6539e92
+  ctool: ece285af
 ---
 
 # The Erlang generator
@@ -102,10 +102,11 @@ flowchart TD
 directory, each holding an `OdError` per definition with its `ErrorArg`s. An
 argument's type is a `TypeRef`, the type as the definition names it; see
 [Argument types and their code](#argument-types-and-their-code). The loader
-checks every rule of the [reference](../reference.md#a-definition) but four,
-and also refuses a `definitions/` without a definition. The builders check
-those four, which are limits of the Erlang code, each where it arises, and one
-check of their own, the last row:
+checks the rules of the format and most of the Erlang generator's own limits
+that the [reference](../reference.md#a-definition) lists, and also refuses a
+`definitions/` without a definition. The builders check the rest, each where
+the Erlang code that it guards arises, and one check of their own, the last
+row:
 
 | Check | Function |
 |---|---|
@@ -247,7 +248,7 @@ error's module, or adds to it:
 | `http_code` as Erlang code | `to_http_code/1`, as written; a number gives a clause that returns the number's macro |
 | `x-erl-to_errno` | `to_errno/1`, as written; without it, `to_errno/1` returns `{true, ?ERRNO}` for the error's errno, its class's or its override, and `false` for an error with none |
 | `x-erl-headers` | `include` gives an `-include` line per header; each alias of `macros` in the description prints the macro, with its `fmt_control_sequence`, `~ts` by default |
-| `deprecated` | none: the definition is dropped after these checks: its keys and the kinds of their values; each argument; its class; its `x-erl-to_json`, `x-erl-from_json`, `x-erl-to_errno`, and `x-erl-headers`; a blank `http_code` given as text. The other rules aren't checked for it |
+| `deprecated` | none: the definition is dropped after these checks: its keys and the kinds of their values, except those of `description` and `frozen`; a camelCase `id`; each argument; its class; its `x-erl-to_json`, `x-erl-from_json`, `x-erl-to_errno`, and `x-erl-headers`; a blank `http_code` given as text. The other rules aren't checked for it |
 
 The four `deprecated` errors are written by hand: their macros, such as
 `?ERROR_NOT_FOUND`, and their cases in `errors.erl` are in the templates, and

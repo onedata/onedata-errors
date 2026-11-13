@@ -22,8 +22,8 @@ source_modules:
   - ctool/src/automation/workflow_schema/atm_task_argument_value_builder.erl
   - ctool/src/utils/ip_utils.erl
 source_commits:
-  onedata-errors: 9493724
-  ctool: d5abc9f0
+  onedata-errors: 6539e92
+  ctool: ece285af
 ---
 
 # Error definitions
@@ -148,7 +148,8 @@ the format, one that:
   class);
 - has a key that the tables on this page don't name, in the definition or in
   an argument;
-- has an argument whose `name` isn't camelCase, or two arguments of one name;
+- has an `id` or an argument's `name` that isn't camelCase, or two arguments
+  of one name;
 - has a placeholder in the description that names neither an argument nor a
   macro of `x-erl-headers`;
 - has an unknown `class` or `errno`, or an argument type written otherwise
@@ -423,10 +424,10 @@ by its version:
 
 | In `ctx` | A service of 26.0 or newer | A service of 25.x |
 |---|---|---|
-| a `service` that it doesn't know | reads it as `null`; the error stays recognized | keeps the error as unrecognized |
+| a `service` that it doesn't know | reads it as `null`, and passes it on as `null`; the error stays recognized | keeps the error as unrecognized |
 | a `timestamp` as ISO 8601 text | reads it, and passes it on as text | passes it on as it came; the error stays recognized |
 | a `timestamp` as an integer | reads it as milliseconds since the Unix epoch, and passes it on as text | passes it on as it came |
-| a `timestamp` that it can't read | reads it as `null`; the error stays recognized | passes it on as it came |
+| a `timestamp` that it can't read | reads it as `null`, and passes it on as `null`; the error stays recognized | passes it on as it came |
 
 ## Stability
 
@@ -447,9 +448,21 @@ What a client can rely on between versions:
   error with the new value as unrecognized when its definition of the
   argument has the `Enum` without that value, or, from 26.0 onward, when its
   `ERRNOS` lacks the new code. A value is removed or renamed only in a
-  release that breaks compatibility with the older ones: within a line of
-  compatible releases, a service of the other version would read an error
-  with the value as unrecognized, whether the argument is `nullable` or not.
+  release that breaks compatibility with the older ones, or with a note in
+  the release notes that says what a service of the other version does with
+  the value: such a service reads an error with the value as unrecognized,
+  whether the argument is `nullable` or not.
+- **When a change of an argument's type gives the argument other values in
+  the JSON, it is made only in a release that breaks compatibility, or with a
+  note in the release notes that says what a service of the other version
+  does with the new values.** A service of the other version reads such a
+  value as unrecognized, or as another value. 26.0 changed the types of
+  entities in the details of `relationDoesNotExist` (`childType`,
+  `parentType`) and `cannotRemoveLastOwner` (`entityType`) to
+  `GriEntityType`, whose values look like `"space"` where 25.x sent
+  `"od_space"`, while Onezone 26.0 still serves Oneproviders of 25.x. Such a
+  Oneprovider reads `"space"` as another value, and when it passes
+  `relationDoesNotExist` on, it throws `badGRI` instead.
 - **A `frozen` error keeps its `id` and the keys of its details for good.**
   Services match these errors in their code, by the `id` and the keys;
   `tests/frozen_errors.yaml` lists them.
