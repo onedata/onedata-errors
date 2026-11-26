@@ -31,7 +31,7 @@
 
 -type http_code() ::
     400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 416 | 426 | 429 | 500 |
-    501 | 503.
+    501 | 503 | 507.
 
 -type errno() ::
     ?OK | ?E2BIG | ?EACCES | ?EADDRINUSE | ?EADDRNOTAVAIL | ?EADV |
