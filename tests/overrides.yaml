@@ -5,3 +5,4 @@ badValueIdNotFound: {http_code: 400}
 internalServerError: {errno: EAGAIN}
 noConnectionToOnezone: {errno: ENETUNREACH}
 noConnectionToPeerOneprovider: {errno: ENETUNREACH}
+quotaExceeded: {http_code: 507}
