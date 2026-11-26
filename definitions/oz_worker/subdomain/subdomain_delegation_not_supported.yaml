@@ -1,9 +1,8 @@
 id: subdomainDelegationNotSupported
-class: FAILED_PRECONDITION
+class: UNIMPLEMENTED
 description: >-
   Cannot perform the operation because this Onezone service does not support subdomain
   delegation.
-errno: ENOTSUP
-reason: >-
-  The operation is not supported in this service's configuration, which POSIX reports
-  as ENOTSUP.
+hint: >-
+  Ask the Onezone administrators to enable subdomain delegation in the Onezone panel,
+  or register with your own domain.

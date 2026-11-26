@@ -12,5 +12,5 @@ hint: >-
   If the problem persists, contact the site's administrators and cite the reference.
 errno: EAGAIN
 reason: >-
-  A crash in handling a Oneclient request gives EAGAIN too (fslogic_errors), and
+  When Oneclient request handling crashes, EAGAIN is returned too (fslogic_errors).
   Oneclient retries a read or a write after EAGAIN.

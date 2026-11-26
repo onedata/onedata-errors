@@ -1,12 +1,9 @@
 id: atmParallelBoxEmpty
-class: FAILED_PRECONDITION
+# Onezone accepts such a schema. Oneprovider does not execute it yet.
+class: UNIMPLEMENTED
 args:
   - name: atmParallelBoxSchemaId
     type: Binary
 description: >-
   Cannot execute the automation parallel box "{atmParallelBoxSchemaId}" because it has
   no tasks.
-errno: ENOTSUP
-reason: >-
-  Onezone accepts such a schema, but Oneprovider does not support executing it
-  yet, which POSIX reports as ENOTSUP.

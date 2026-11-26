@@ -6,4 +6,4 @@ args:
   - name: errno
     type: Atom
 description: >-
-  Could not access the file "{path}": {errno}.
+  Could not access the file "{path}": POSIX error "{errno}".

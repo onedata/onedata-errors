@@ -3,5 +3,5 @@ class: FAILED_PRECONDITION
 description: >-
   Cannot delete the handle service because it still has registered handles.
 hint: >-
-  Delete its handles first, keeping in mind that Public Data records are meant to be
-  persistent.
+  Delete all handles of the handle service first. WARNING: Public Data records are
+  meant to be persistent.
