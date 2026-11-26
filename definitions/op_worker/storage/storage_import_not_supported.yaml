@@ -1,5 +1,5 @@
 id: storageImportNotSupported
-class: FAILED_PRECONDITION
+class: UNIMPLEMENTED
 args:
   - name: storageId
     type: Binary
@@ -9,7 +9,3 @@ description: >-
   Cannot configure storage import for the storage backend "{storageId}": it requires
   the canonical path type, and for an object storage ({objectStorages}) a block size
   of 0.
-errno: ENOTSUP
-reason: >-
-  The operation is not supported for this kind of file or storage backend,
-  which POSIX reports as ENOTSUP.
