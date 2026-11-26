@@ -1,9 +1,9 @@
 id: notSupported
 # TODO VFS-12637 - remove deprecation and generate error in new format
 deprecated: true
-class: FAILED_PRECONDITION
+class: UNIMPLEMENTED
 description: >-
   This operation is not supported.
 # the code is in ctool/src/errors/deprecated_types/od_error_not_supported.erl
-http_code: 409
+http_code: 501
 errno: ENOTSUP

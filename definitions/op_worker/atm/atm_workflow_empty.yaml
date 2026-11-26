@@ -1,8 +1,5 @@
 id: atmWorkflowEmpty
-class: FAILED_PRECONDITION
+# Onezone accepts such a schema. Oneprovider does not execute it yet.
+class: UNIMPLEMENTED
 description: >-
   Cannot execute the automation workflow because it has no lanes.
-errno: ENOTSUP
-reason: >-
-  Onezone accepts such a schema, but Oneprovider does not support executing it
-  yet, which POSIX reports as ENOTSUP.

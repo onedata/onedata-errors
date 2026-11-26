@@ -1,12 +1,9 @@
 id: atmLaneEmpty
-class: FAILED_PRECONDITION
+# Onezone accepts such a schema. Oneprovider does not execute it yet.
+class: UNIMPLEMENTED
 args:
   - name: atmLaneSchemaId
     type: Binary
 description: >-
   Cannot execute the automation lane "{atmLaneSchemaId}" because it has no parallel
   boxes.
-errno: ENOTSUP
-reason: >-
-  Onezone accepts such a schema, but Oneprovider does not support executing it
-  yet, which POSIX reports as ENOTSUP.

@@ -9,5 +9,5 @@ hint: >-
   Retry the request later.
 errno: ENETUNREACH
 reason: >-
-  An application on a Oneclient mount gets the network failure at once; after
-  EAGAIN, Oneclient would retry a read or a write for up to a few minutes.
+  After EAGAIN, Oneclient retries a read or a write for up to a few minutes. With
+  ENETUNREACH, the application gets the network failure at once.

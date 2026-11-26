@@ -1,8 +1,4 @@
 id: notSupportedForSymlinks
-class: FAILED_PRECONDITION
+class: UNIMPLEMENTED
 description: >-
   Operation is not supported for symlinks.
-errno: ENOTSUP
-reason: >-
-  The operation is not supported for this kind of file or storage backend,
-  which POSIX reports as ENOTSUP.

@@ -3,4 +3,4 @@ class: FAILED_PRECONDITION
 description: >-
   No OpenFaaS service is configured.
 hint: >-
-  Configure an OpenFaaS service for this Oneprovider.
+  Ask the Oneprovider's administrators to configure an OpenFaaS service.
