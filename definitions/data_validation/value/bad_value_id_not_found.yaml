@@ -8,5 +8,5 @@ description: >-
   Bad value: provided ID ("{key}") does not exist.
 http_code: 400
 reason: >-
-  Onepanel of every version recognizes a GUI version that Onezone lacks by a
-  400 response to its update of the cluster, and fails on any other code.
+  Onepanel updates the cluster's GUI in Onezone. A 400 response tells it that
+  Onezone lacks that GUI version. Every Onepanel version fails on any other code.

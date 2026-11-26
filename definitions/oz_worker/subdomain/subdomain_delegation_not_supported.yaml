@@ -3,3 +3,6 @@ class: UNIMPLEMENTED
 description: >-
   Cannot perform the operation because this Onezone service does not support subdomain
   delegation.
+hint: >-
+  Ask the Onezone administrators to enable subdomain delegation in the Onezone panel,
+  or register with your own domain.
