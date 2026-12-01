@@ -6,22 +6,12 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-import os
 from typing import Final, NamedTuple
 
-# Directory paths
+# Paths, relative to the working directory
 ERROR_DEFINITIONS_ROOT_DIR: Final[str] = "definitions"
 ERROR_DEFINITION_FILE_EXTENSION: Final[str] = ".yaml"
-TEMPLATES_DIR: Final[str] = os.path.join(os.path.dirname(__file__), "templates")
-
-# Output file paths
 OUTPUT_DIR: Final[str] = "generated/erlang"
-ERRORS_HRL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "errors.hrl")
-ERROR_ATTRS_HRL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "error_attrs.hrl")
-ERRORS_ERL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "errors.erl")
-ERRNO_HRL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "errno.hrl")
-OD_ERROR_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "od_error.erl")
-ERROR_TYPES_DIR: Final[str] = os.path.join(OUTPUT_DIR, "types")
 
 # Formatting
 INDENT: Final[str] = 4 * " "

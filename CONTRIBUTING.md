@@ -1,21 +1,55 @@
 # Contributing to onedata-errors
 
-How to change onedata-errors: add or change an error, an argument type, or a
-POSIX error code, and take the change to the services. The development setup,
-which `make check` below needs, is in the
-[README](README.md#generating-the-code).
+How to change onedata-errors: its rules, its checks, and the way a change
+reaches the services. What each field of a definition means is in the
+[reference](docs/reference.md); this file says how to write and change one.
 
-An error's **class** says what the client has to do about it, and gives the
-error its HTTP status code and its POSIX error code. So most of defining an
-error is choosing its class and writing what the client reads: its
-description and, when there's one thing to do, a hint.
+| To | Read |
+|---|---|
+| add or change an error | [Defining an error](#defining-an-error), then [Changing an existing error](#changing-an-existing-error) |
+| change the Erlang generator, or add an argument type | [Changing the Erlang generator](#changing-the-erlang-generator) |
+| take a change to the services (the team) | [Taking a change to ctool](#taking-a-change-to-ctool) |
+| add a POSIX error code (the team) | [Adding a POSIX error code](#adding-a-posix-error-code) |
+| contribute from outside the team | [Submitting a change](#submitting-a-change) |
+
+## Setup
+
+Clone the repository, or your fork of it when you plan a pull request; see
+[Submitting a change](#submitting-a-change). You need:
+
+- **[uv](https://docs.astral.sh/uv/)** — creates `.venv` with the
+  dependencies.
+- **`git`** — the generator stamps the repository's commit into the
+  generated code, and writes `unknown` when git can't give the commit.
+
+ruff lints and formats the generator, mypy type-checks it, and pytest tests
+it, all through uv:
+
+```bash
+make sync                             # create .venv (uv sync)
+make erlang PYTHON=.venv/bin/python   # generate into generated/erlang/
+make format                           # autofix + format (run before committing)
+make check                            # lint, type-check, and test
+```
+
+`PYTHON=.venv/bin/python` runs the generator with the Python of `.venv`; without
+it, `make erlang` runs the `python3` on your `PATH`, which then needs PyYAML,
+the generator's only dependency, as ctool's build also needs. The generator
+reads `definitions/` and writes to `generated/erlang/`, both relative to the
+working directory, which under `make` is the repository root.
+
+`make help` lists all targets. The tests check the error definitions, run the
+generator end to end, and, in the golden test, compare the files that it
+generates from the definitions in `tests/golden/` with the expected ones. A
+change to the generator's code also needs the checks of
+[Changing the Erlang generator](#changing-the-erlang-generator).
 
 ## Defining an error
 
 An error is one YAML file. To add one:
 
 1. Create the file where [it belongs](#where-the-file-goes), with the
-   [fields](#fields) of the error.
+   [fields](docs/reference.md#a-definition) of the error.
 2. [Choose its class](#choosing-a-class).
 3. [Write its description](#writing-the-description), and
    [a hint](#writing-a-hint) when there's one thing the client can do.
@@ -24,95 +58,45 @@ An error is one YAML file. To add one:
 5. Commit, and [submit the change](#submitting-a-change); the team then
    [takes it to ctool](#taking-a-change-to-ctool).
 
-An ordinary error needs nothing more. An override of the class's HTTP status
-code or errno, and the keys that only the Erlang generator reads, are for the
-few errors that a plain definition can't express.
+An ordinary error needs nothing more. An
+[override](#overriding-the-http-status-code-or-errno) of the class's HTTP
+status code or errno, and the [keys that only the Erlang generator
+reads](#erlang-specific-keys), are for the few errors that a plain definition
+can't express.
 
 ### Where the file goes
 
 Definitions live in `definitions/`, in a directory per category, such as
-`auth/token/` or `op_worker/storage/`. Put a new definition in the category
-it belongs to, and name the file for what the error is about, in
-`snake_case`, with the extension `.yaml`, for example
-`definitions/auth/bad_basic_credentials.yaml`. The generator stops on a
-file in `definitions/` that isn't a `.yaml` file.
+`auth/token/` or `op_worker/storage/`. Put a new definition in the category it
+belongs to, and name the file for what the error is about, in `snake_case`, with
+the extension `.yaml`, for example
+`definitions/auth/bad_basic_credentials.yaml`. The generator refuses a file in
+`definitions/` that isn't a `.yaml` file.
 
-The file name becomes the name of the error's macro (`?ERR_<NAME>`) and of
-its module (`od_error_<name>`), so it has to be unique across the categories.
-The `id` is separate: use the file name in `camelCase`, as most definitions
-do, though nothing enforces it.
+The file name becomes the name of the error's macro (`?ERR_<NAME>`) and of its
+module (`od_error_<name>`), so it has to be unique across the categories. The
+`id` is separate, and the generator refuses one that isn't camelCase: use the
+file name converted to camelCase, as most definitions do, though nothing checks
+that the two match.
 
-You may add a category, and move a definition to another one. What you may
-change in an existing error is in
-[Changing an existing error](#changing-an-existing-error).
+Each error also has the macros `?ERR_<NAME>_ID` and `?ERR_<NAME>_TYPE`, so the
+generator refuses a file named after another error's file with `_id` or
+`_type` added: next to `bad_value_token.yaml`, `bad_value_token_type.yaml`
+would make the macro `?ERR_BAD_VALUE_TOKEN_TYPE`, which `badValueToken`
+already has. For the same kind of clash it refuses `unrecognized_error.yaml`
+and `unrecognized_error_type.yaml`: the generated headers already define
+`?ERR_UNRECOGNIZED_ERROR` and `?ERR_UNRECOGNIZED_ERROR_TYPE`, for an error
+that a service doesn't know.
 
-### Fields
-
-The model definition below shows the fields that don't depend on the generator.
-The keys that only the Erlang generator reads are
-[further down](#erlang-specific-keys).
-
-```yaml
-# (required) Unique ID of the error (camelCase); never changes
-id: invalidCredentials
-
-# (optional) true for an error that older Oneproviders match in their code:
-# its id and the keys of its details don't change (see "Changing an existing
-# error")
-frozen: true
-
-# (required) The class: what the client has to do; it gives the HTTP status
-# code and the POSIX error code (see "Choosing a class")
-class: INVALID_ARGUMENT
-
-# (optional) Arguments, returned in the error's details and used in the
-# description
-args:
-  # (required) Argument name; the description refers to it as {name}
-  - name: token
-    # (required) Argument type (see "Argument types")
-    type: TokenType
-    # (optional, false by default) The value may be null or missing
-    nullable: true
-    # (optional, requires nullable: true) What the description shows for a
-    # null or missing value
-    print_if_null: no details available
-
-# (required) What failed and why, in one sentence (see "Writing the
-# description")
-description: >-
-  The credentials in the token "{token}" are not valid.
-
-# (optional) What the client can do about it, in one sentence (see "Writing
-# a hint")
-hint: >-
-  Ask the creator of the token for a new one.
-
-# (optional) An override of the class's HTTP status code or POSIX error code,
-# with its reason (see "Overriding the HTTP code or errno")
-errno: EACCES
-reason: >-
-  Why this error's errno differs from its class's.
-```
-
-The model shows every field at once; no real error has all of them, and the
-loader refuses some combinations, such as an override without a reason.
+You may add a category, and move a definition to another one. Each category
+is also an Erlang type, such as `od_error:auth_error()`, which the services
+use in their specs: moving an error out of a category changes that type.
 
 ### Examples
 
-An error without arguments, `definitions/general/service_unavailable.yaml`:
-
-```yaml
-id: serviceUnavailable
-class: UNAVAILABLE
-description: >-
-  The service required for this operation is currently unavailable (offline, unreachable, or disrupted).
-hint: >-
-  Retry the request later.
-```
-
-An error with an argument that can be null,
-`definitions/auth/unauthorized.yaml`:
+An error without arguments is in the README's
+[Definitions](README.md#definitions). An error with an argument that can be null
+is `definitions/auth/unauthorized.yaml`:
 
 ```yaml
 id: unauthorized
@@ -127,7 +111,7 @@ description: >-
   You must authenticate yourself to perform this operation: {authError}
 ```
 
-From the second definition the generator makes two macros in `errors.hrl`,
+From this definition the generator makes two macros in `errors.hrl`,
 one to match the error and one to create it with its context:
 
 ```erlang
@@ -135,76 +119,172 @@ one to match the error and one to create it with its context:
 -define(ERR_UNAUTHORIZED(ErrorCtx, AuthError), ?ERR(?ERR_UNAUTHORIZED_TYPE, {AuthError}, ErrorCtx)).
 ```
 
-It also makes the module `types/auth/od_error_unauthorized.erl`, whose
-`to_json/1` gives the error's JSON form, which a REST response carries under
-the key `error`. Raised in a module
-`my_module` with
-`?ERR_UNAUTHORIZED(?err_ctx(), ?ERR_TOKEN_INVALID(?err_ctx()))`, the error is:
+It also makes the module `types/auth/od_error_unauthorized.erl`, which
+encodes the error to its [JSON](docs/reference.md#the-errors-json).
 
-```json
-{
-  "id": "unauthorized",
-  "details": {
-    "authError": {
-      "id": "tokenInvalid",
-      "description": "The token is not valid.",
-      "ctx": {
-        "timestamp": 1794407955885,
-        "serviceReleaseVersion": null,
-        "serviceId": null,
-        "serviceDomain": null,
-        "serviceBuildVersion": null,
-        "service": null,
-        "onedataErrorsRevision": "64ea752c",
-        "module": "my_module",
-        "line": 5
-      }
-    }
-  },
-  "description": "You must authenticate yourself to perform this operation: The token is not valid.",
-  "ctx": {
-    "timestamp": 1794407955886,
-    "serviceReleaseVersion": null,
-    "serviceId": null,
-    "serviceDomain": null,
-    "serviceBuildVersion": null,
-    "service": null,
-    "onedataErrorsRevision": "64ea752c",
-    "module": "my_module",
-    "line": 5
-  }
-}
+### Choosing a class
+
+Choose the class by what the client has to do, not by the subsystem that
+reports the error. The [classes](docs/reference.md#classes), with what each
+asks of the client and the codes it gives, are in the reference.
+
+When several classes fit, take the most specific: `NOT_FOUND`,
+`ALREADY_EXISTS`, and `RESOURCE_EXHAUSTED` before `FAILED_PRECONDITION`. A few
+cases recur:
+
+- **An operation that the resource or the configuration doesn't support**, such
+  as an operation on a symlink, on a storage backend without import, or an
+  attempt at basic authentication in a Onezone that doesn't offer it, is
+  `FAILED_PRECONDITION` with the errno `ENOTSUP` (an
+  [override](#overriding-the-http-status-code-or-errno)), not `UNIMPLEMENTED`,
+  which is for an operation that the service has for no resource and in no
+  configuration.
+- **A state that the system reaches by itself, but not within a backoff**,
+  such as directory statistics that are still being calculated, is
+  `FAILED_PRECONDITION`.
+- **A token that the request passes as an argument**, to verify it or to accept
+  an invitation with it, and that fails verification, revoked or expired
+  included, is `INVALID_ARGUMENT`, as OAuth's `invalid_grant` is ([RFC 6749,
+  section 5.2](https://www.rfc-editor.org/rfc/rfc6749.html#section-5.2)). An
+  error about the caller's own credentials, such as `badBasicCredentials`, is
+  `UNAUTHENTICATED`. The error of a token that is the caller's credential
+  reaches the client wrapped in `unauthorized`, which gives the response its
+  401.
+
+### Writing the description
+
+The description is read by the developer of a REST client and by an operator
+reading a log; see the
+[reference](docs/reference.md#the-description-and-the-hint).
+
+- **One sentence, with a capital letter and a full stop** — what failed and
+  why, with the value it concerns. ctool's tests check that every error's
+  description ends with a full stop. A description that ends with a
+  placeholder may leave it out: the generated code adds it, as it does for
+  `unauthorized` above.
+- **Values only from the arguments** — as `{argumentName}`; the generator
+  checks that each one is an argument or a macro of `x-erl-headers`.
+- **A name in double quotes, with its kind** — `space "{spaceId}"`, not
+  `"{spaceId}"` alone.
+- **"Could not" when the attempt failed and may succeed later; "cannot" when
+  it's impossible.** No "unable", "bad", "illegal", or "may"; "unrecognized"
+  with the value rather than "unknown"; no contractions, and no "please" or
+  "sorry".
+- **No names of modules, functions, or system calls** — say what the system
+  tried to do.
+- **The indicative and the active voice** — the system doesn't say "I".
+- **A nested error** (an argument of the type `OnedataError`) — its
+  description comes after a colon and keeps its capital letter.
+- **A `nullable` argument in the description** — its type can't be one that
+  the Erlang code prints as a number or a term; the
+  [rules](docs/reference.md#a-definition) that the generator checks list them.
+
+How the text goes into the YAML:
+
+- Prefer `>-`, which folds the text block into a single line: newlines become
+  spaces. A space at the end of a line then doubles the space in the text.
+- Use `|-` for a description of several lines: it keeps the newlines.
+
+### Writing a hint
+
+A hint is what the client or the user can do about the error.
+
+- **Only when there's a known action.** No general advice, such as "Contact
+  the administrator.", unless it's the only action there is.
+- **An `UNAVAILABLE` error without a better hint gets "Retry the request
+  later."** — the class isn't in the JSON, so the reader doesn't learn from it
+  that a retry may help.
+- **One sentence in the imperative** — with a capital letter and a full stop:
+  "Assign another owner first."
+- **Advice that doesn't always fit says so** — "If the space exists, send the
+  request to a Oneprovider that supports it."
+- **Fixed text** — a hint takes no `{placeholders}`, and an error with
+  `x-erl-to_json` can't have a hint.
+- **Only in the definition.** A hint never comes from the place where the error
+  is raised. When the client needs different actions for those places, split the
+  error.
+
+### Changing an existing error
+
+A change keeps what the reference's [Stability](docs/reference.md#stability)
+promises a client between versions. What that takes here:
+
+- **A removed error's `id` goes to `retired.yaml`.** A test refuses a
+  definition that uses a retired `id`.
+- **An argument is added only as `nullable`**, and renamed or removed only
+  when the older services have it `nullable`. A `frozen` error changes
+  neither: a test compares `tests/frozen_errors.yaml` with the definitions
+  marked `frozen: true`.
+- **A value may be added to an `Enum` or to `ERRNOS`**, and a service whose
+  definition of the argument has the `Enum` without that value reads an error
+  with it as unrecognized; for `ERRNOS`, see
+  [Adding a POSIX error code](#adding-a-posix-error-code). A value is removed
+  or renamed only in a release that breaks compatibility with the older ones,
+  or with a note in the release notes on what a service of the other version
+  does with the value; see the reference's
+  [Stability](docs/reference.md#stability).
+- **An argument's type stays as it is when a change would give the argument
+  other values in the JSON.** If the change is needed, it goes to the team,
+  to be made in a release that breaks compatibility or with a note in the
+  release notes on what a service of the other version does with the new
+  values; see the reference's [Stability](docs/reference.md#stability).
+- **A new argument of a type printed as a number or a term stays out of the
+  description.** It has to be `nullable`, and the generator refuses an
+  argument of such a type in a description, unless the error builds its JSON
+  in `x-erl-to_json`; see [Writing the description](#writing-the-description).
+- **A change of an HTTP status code, an errno, a description, or a hint** that
+  REST clients or applications on a Oneclient mount see is one for the release
+  notes: describe it in the pull request. An HTTP status code that another
+  service reads doesn't change; see [Overriding the HTTP status code or
+  errno](#overriding-the-http-status-code-or-errno).
+
+### Overriding the HTTP status code or errno
+
+An error takes the HTTP status code and the errno of its class. A definition
+may override either with `http_code` or `errno`, and it says why in `reason`:
+
+```yaml
+id: noConnectionToOnezone
+class: UNAVAILABLE
+# ...
+errno: ENETUNREACH
+reason: >-
+  An application on a Oneclient mount gets the network failure at once; after
+  EAGAIN, Oneclient would retry a read or a write for up to a few minutes.
 ```
 
-The class isn't in the JSON: a REST client gets it as the HTTP status code,
-401 here, and Oneclient as the errno, `EACCES`. An error with a hint has a
-`hint` key next to its description.
+An override is an exception, so ask first whether the class is the right one.
+The generator refuses an override without a `reason`, a `reason` without an
+override, and an override equal to the class's default.
 
-`ctx` is built where the error is raised: the revision of onedata-errors, the
-module and the line, the time, and the service. When the error is raised in a
-service, `service` names that service (`"opw"`, `"ozw"`, `"opp"`, `"ozp"`),
-and `serviceId`, `serviceDomain`, `serviceReleaseVersion`, and
-`serviceBuildVersion` hold its ID, domain, and versions; outside a service,
-as above, they're all null. The module
-and the line stay in responses, since the services' code is public, and a
-stack trace never goes into `ctx`: both are rules for the code that builds it,
-`od_error.erl` from `generators/erlang/templates/od_error.erl.template`.
+Every override is also listed in `tests/overrides.yaml`, which a test compares
+with the definitions: add the line in the same change, and the review sees
+it. The overrides there are of three kinds; another kind needs a reason that
+the review accepts, like any override:
+
+- **`ENOTSUP` for an operation that the resource or the configuration
+  doesn't support** (see [Choosing a class](#choosing-a-class)), never
+  `ENOSYS`. The definitions use the name `ENOTSUP`, not `EOPNOTSUPP`; see the
+  [reference](docs/reference.md#a-definition).
+- **The errno that a Oneclient application needs**, such as `ENETUNREACH` for
+  a lost connection, or `EAGAIN` for `internalServerError`: the errno is what
+  an application on a Oneclient mount sees. After `EAGAIN`, Oneclient retries
+  a read or a write with a delay, as it does after `ECANCELED` for a read and
+  `ETIMEDOUT` for a write
+  (`oneclient/src/fslogic/fsLogic.cc#FsLogic::readInternal`,
+  `#FsLogic::write`); an operation on metadata returns the errno to the
+  application at once. So `EAGAIN` keeps a read or a write waiting, which
+  helps only when the error may pass by itself.
+- **An HTTP status code that another Onedata service reads**, a contract with
+  that service's older versions, such as the 400 of `badValueIdNotFound`; see
+  the reference's [Stability](docs/reference.md#stability).
 
 ### Erlang-specific keys
 
 An ordinary error needs none of these keys. They serve the few definitions
 that a plain one can't express, and you meet them when you change one of
-those: keys that only the Erlang generator reads, or Erlang code in place of
-the number of `http_code`. What each does to the error's module:
-
-| Key | Holds | Example in `definitions/` |
-|---|---|---|
-| `x-erl-to_json` | the source of `to_json/1`, in place of the generated function; the `description` may then be `null`, and the error can't have a `hint` | `data_validation/bad_data.yaml` |
-| `x-erl-from_json` | the source of `from_json/1`, in place of the generated function | `data_validation/bad_data.yaml` |
-| `x-erl-to_errno` | the source of `to_errno/1` with its spec, in place of `errno`; only next to Erlang code in `http_code`, since an error with a class can't have this key | `posix/posix.yaml` |
-| `http_code` | in place of a number: the source of `to_http_code/1` with its spec; the error then has no class | `onepanel/on_nodes.yaml` |
-| `x-erl-headers` | `include`, the header files that the module includes, and `macros`, the macros that the description refers to | `data_validation/value/bad_value_username.yaml` |
-| `deprecated` | `true` for one of the four errors that the generator skips | `general/not_found.yaml` |
+those. The [reference](docs/reference.md#errors-partly-written-in-erlang) says
+what each holds, and which errors have it.
 
 `definitions/data_validation/value/bad_value_username.yaml`, with comments
 added:
@@ -221,477 +301,253 @@ x-erl-headers:
     - alias: requirements
       # the macro itself
       ref: ?USERNAME_REQUIREMENTS_DESCRIPTION
-      # (optional) fmt_control_sequence: how the value is printed, ~ts by default
+      # (optional) fmt_control_sequence: how the macro's value is printed, ~ts by
+      # default
 description: >-
   Bad value: {requirements}
 ```
 
 `deprecated` marks the four errors that still have their old form, such as
-`{error, not_found}`: `alreadyExists`, `notFound`, `notSupported`, and
-`timeout`. The generator skips them, so they get no module and no
-`?ERR_<NAME>` macro. Their macros, such as `?ERROR_NOT_FOUND`, are written by
-hand in the templates (`generators/erlang/templates/`), and their modules in
-`ctool/src/errors/deprecated_types/`, so a change to one of these four
-definitions changes nothing. Set on another error, the key would take its
-macro and its module away from the services that use them.
+`{error, not_found}`. The generator skips them, and their code is written by
+hand (see [The Erlang
+generator](docs/internals/erlang-generator.md#erlang-specific-keys)), so a
+change to one of these four definitions changes nothing. Set on another error,
+the key would take its macro and its module away from the services that use
+them.
 
 <!-- FLAG: VFS-12637 changes this: the four errors are generated like the others, and `deprecated` goes -->
 
-## Choosing a class
+## Changing the Erlang generator
 
-Choose the class by what the client has to do, not by the subsystem that
-reports the error. The classes are named after
-[gRPC's status codes](https://github.com/googleapis/googleapis/blob/master/google/rpc/code.proto),
-and the client's action decides as it does there: to retry the same call is
-`UNAVAILABLE`, to retry the whole operation one level up is `ABORTED`, and
-not to retry until someone changes the state is `FAILED_PRECONDITION`.
+How the generator works is in [The Erlang
+generator](docs/internals/erlang-generator.md). Run these checks on a change to
+its code before its pull request:
 
-| Class | When | HTTP | errno | The client | Such as |
-|---|---|---|---|---|---|
-| `INVALID_ARGUMENT` | a value in the request is wrong whatever the state of the system, a value too large included | 400 | `EINVAL` | fixes the request | `badValueEmail`, `tokenTooLarge` |
-| `FAILED_PRECONDITION` | the system isn't in the state that the operation needs, a resource of the wrong kind or configuration included | 409 | `EPERM` | retries after the state changes | `cannotRemoveLastOwner`, `autoCleaningDisabled` |
-| `ABORTED` | a concurrent change of state got in the way | 409 | `EAGAIN` | retries the whole operation | `atmJobBatchWithdrawn` |
-| `NOT_FOUND` | the resource doesn't exist | 404 | `ENOENT` | retries after the state changes | `notFound` |
-| `ALREADY_EXISTS` | the resource that the client creates exists | 409 | `EEXIST` | doesn't retry | `relationAlreadyExists` |
-| `UNAUTHENTICATED` | the proof of identity is missing, wrong, or expired | 401 | `EACCES` | retries with renewed credentials | `unauthorized` |
-| `PERMISSION_DENIED` | the identity is known, and it lacks the right | 403 | `EACCES` | doesn't retry | `forbidden` |
-| `RESOURCE_EXHAUSTED` | a quota or a limit is reached | 409 | `ENOSPC` | retries after the state changes | `quotaExceeded`, `limitReached` |
-| `UNAVAILABLE` | a service or a dependency is out of reach for a while, an internal wait that timed out included | 503 | `EAGAIN` | retries the same call, with a backoff | `serviceUnavailable`, `timeout` |
-| `UNIMPLEMENTED` | the service has the operation for no resource at all | 501 | `ENOTSUP` | doesn't retry | `notImplemented` |
-| `INTERNAL` | the server failed, or an invariant broke | 500 | `EIO` | doesn't retry by itself | `internalServerError`, `cannotDeleteEntity` |
-| `UNKNOWN` | the error can't be classified, such as one that only a newer peer knows | 500 | `EIO` | doesn't retry by itself | an `id` that the service doesn't know, decoded as `?ERR_UNRECOGNIZED_ERROR` by the generated `errors.erl` |
+| Check | How | Required |
+|---|---|---|
+| the tests, the golden test among them | `make check` | ✓ |
+| the builder check | `make builder-check`, or the Python 3.8 diff without Docker; see [Python 3.8](#python-38) | ✓ |
+| the tests on Python 3.8 | see [Python 3.8](#python-38) | ✓ |
+| the before-and-after diff | see [What the change does to the generated code](#what-the-change-does-to-the-generated-code) | — |
 
-`ERROR_CLASSES` in `generators/erlang/constants.py` holds the same classes:
-only those that the catalog uses, so gRPC's `OUT_OF_RANGE` and `DATA_LOSS`
-have no error here. A new class needs a row in `ERROR_CLASSES` and in the
-table above, with the reason why no class here fits.
-
-When several classes fit, take the most specific: `NOT_FOUND`,
-`ALREADY_EXISTS`, and `RESOURCE_EXHAUSTED` before `FAILED_PRECONDITION`. A few
-cases recur:
-
-- **An operation that the resource or the configuration doesn't support**, such
-  as an operation on a symlink, on a storage backend without import, or basic
-  authentication in a Onezone that doesn't offer it, is `FAILED_PRECONDITION`
-  with the errno `ENOTSUP` (an
-  [override](#overriding-the-http-status-code-or-errno)), not
-  `UNIMPLEMENTED`, which is for an operation that the service has for no
-  resource and in no configuration.
-- **A state that the system reaches by itself, but not within a backoff**,
-  such as directory statistics that are still being calculated, is
-  `FAILED_PRECONDITION`.
-- **A token that the request passes as an argument**, to verify it or to
-  accept an invitation with it, and that fails verification, revoked or
-  expired included, is `INVALID_ARGUMENT`, as OAuth's `invalid_grant` is
-  ([RFC 6749, section 5.2](https://www.rfc-editor.org/rfc/rfc6749.html#section-5.2)).
-  An error about the caller's own credentials, such as `badBasicCredentials`,
-  is `UNAUTHENTICATED`. The error of a token that is the caller's credential
-  reaches the client wrapped in `unauthorized`, which gives the response its
-  401.
-
-Where the table differs from gRPC:
-
-- **`FAILED_PRECONDITION` is 409, not 400.** gRPC sends the class itself in
-  the error; the JSON here doesn't, so only the HTTP status code tells a REST
-  client what to change: 400 the request, 409 the state. A client doesn't
-  read 409 as "already exists" without the `errno` or the `id`.
-- **`RESOURCE_EXHAUSTED` is 409, not 429.** No error in the catalog is
-  throttling; the first one gets 429 by an override or a class of its own.
-- **A timeout is `UNAVAILABLE`.** The waits that time out are the service's
-  own, not a deadline that the caller set, so there's no `DEADLINE_EXCEEDED`.
-- **POSIX `ECANCELED` is `ABORTED`.** In Oneprovider it means a concurrent
-  change, not a cancellation by the caller, so there's no `CANCELLED`.
-- **`UNIMPLEMENTED` is narrower.** gRPC's covers an operation that isn't
-  enabled; here that's `FAILED_PRECONDITION` with `ENOTSUP`.
-
-## Overriding the HTTP status code or errno
-
-An error takes the HTTP status code and the errno of its class. A definition
-may override either with `http_code` or `errno`, and it says why in `reason`:
-
-```yaml
-id: noConnectionToOnezone
-class: UNAVAILABLE
-# ...
-errno: ENETUNREACH
-reason: >-
-  An application on a Oneclient mount gets the network failure at once; after
-  EAGAIN, Oneclient would retry a read or a write for up to a few minutes.
-```
-
-An override is an exception, so ask first whether the class is the right one.
-The loader refuses an override without a `reason`, a `reason` without an
-override, and an override equal to the class's default. An `http_code` is one
-of the keys of `HTTP_CODE_TO_MACRO` in `generators/erlang/constants.py`; a
-code that isn't there needs a new entry, and its macro in
-`ctool/include/http/codes.hrl`.
-
-Every override is also listed in `tests/overrides.yaml`, which a test compares
-with the definitions: add the line in the same change, and the review sees
-it. The overrides there are of three kinds; another kind needs a reason that
-the review accepts, like any override:
-
-- **`ENOTSUP`** for an operation that the resource or the configuration
-  doesn't support (see [Choosing a class](#choosing-a-class)).
-- **The errno that a Oneclient application needs**, such as `ENETUNREACH` for
-  a lost connection, or `EAGAIN` for `internalServerError` (see
-  [The errno](#the-errno)).
-- **An HTTP status code that another Onedata service reads.** Such a code is
-  a contract with the service's older versions: every version of Onepanel
-  finds out that Onezone lacks a GUI version from the 400 of
-  `badValueIdNotFound`, so the error keeps 400 although it's `NOT_FOUND`.
-
-## The errno
-
-The errno is what an application on a Oneclient mount sees. It comes from
-the class, and an override changes it for one error.
-
-- **An operation that isn't supported gets `ENOTSUP`, never `ENOSYS`.** On
-  Linux, `ENOTSUP` and `EOPNOTSUPP` are the same number, and the catalog uses
-  the name `ENOTSUP`.
-- **Choose it with Oneclient in mind.** After `EAGAIN`, Oneclient retries a
-  read or a write with a delay, as it does after `ECANCELED` for a read and
-  `ETIMEDOUT` for a write
-  (`oneclient/src/fslogic/fsLogic.cc#FsLogic::readInternal`,
-  `#FsLogic::write`); an operation on metadata returns the errno to the
-  application at once. So `EAGAIN` keeps a read or a write waiting, which
-  helps only when the error may pass by itself.
-
-## Writing the description
-
-The description, in English, is read by the developer of a REST client and by
-an operator reading a log. The GUI shows its own texts, which it finds by the
-`id`, and the error's JSON among the details; for an `id` that it has no text
-for, the JSON, description included, is all the user sees.
-
-- **One sentence, with a capital letter and a full stop** — what failed and
-  why, with the value it concerns. ctool's tests check that every error's
-  description ends with the full stop. A description that ends with a
-  placeholder may leave it out: the generated code adds it, as it does for
-  `unauthorized` above.
-- **Values only from the arguments** — as `{argumentName}`; `make check`
-  checks that each one is an argument or a macro of `x-erl-headers`.
-- **A name in double quotes, with its kind** — `space "{spaceId}"`, not
-  `"{spaceId}"` alone.
-- **"Could not" when the attempt failed and may succeed later; "cannot" when
-  it's impossible.** No "unable", "bad", "illegal", or "may"; "unrecognized"
-  with the value rather than "unknown"; no contractions, and no "please" or
-  "sorry".
-- **No names of modules, functions, or system calls** — say what the system
-  tried to do.
-- **The indicative and the active voice** — the system doesn't say "I".
-- **A nested error** (an argument of the type `OnedataError`) — its
-  description comes after a colon and keeps its capital letter.
-
-How the text goes into the YAML:
-
-- Prefer `>-`, which folds the text block into a single line: newlines become
-  spaces. A space at the end of a line then doubles the space in the text.
-- Use `|-` for a description of several lines: it keeps the newlines.
-- A value goes into the text as its argument's type prints it, by the type's
-  `print_encoding_strategy` and `fmt_control_sequence`; a null value of a
-  nullable argument prints the argument's `print_if_null`. See
-  [Argument types](#argument-types).
-
-## Writing a hint
-
-A hint is what the client or the user can do about the error. It goes to the
-JSON as a key of its own, `hint`, next to the description.
-
-- **Only when there's a known action.** No general advice, such as "Contact
-  the administrator.", unless it's the only action there is.
-- **An `UNAVAILABLE` error without a better hint gets "Retry the request
-  later."** — the class isn't in the JSON, so the reader doesn't learn from it
-  that a retry may help.
-- **One sentence in the imperative** — with a capital letter and a full stop:
-  "Assign another owner first."
-- **Advice that doesn't always fit says so** — "If the space exists, send the
-  request to a Oneprovider that supports it."
-- **Fixed text** — a hint takes no `{placeholders}`, and an error with
-  `x-erl-to_json` can't have one.
-- **Only in the definition.** A hint never comes from the place where the
-  error is raised. When those places need different actions from the client,
-  they are different errors: split the error.
-
-## Changing an existing error
-
-Errors travel between services of different versions, and a service decodes
-an error by its `id`. So:
-
-- **The `id` never changes, and neither does what the error means.**
-- **A removed error's `id` goes to `retired.yaml`** at the repository root.
-  A test refuses a definition that uses a retired `id`: a service of an older
-  version would decode it as the removed error.
-- **A `frozen` error keeps its `id` and the keys of its details.** Older
-  Oneproviders match these errors in their code. `tests/frozen_errors.yaml`
-  lists them with their keys, and a test compares the list with the
-  definitions marked `frozen: true`.
-- **An argument is a key of the error's details.** A service decodes the
-  error by the arguments of its own copy of the definition. It ignores a key
-  that it doesn't know. It reads a key that it lacks as null when the
-  argument is `nullable` there; otherwise it can't decode the error, and
-  treats it as an error it doesn't know (see `UNKNOWN` in
-  [Choosing a class](#choosing-a-class)). So an argument added to an
-  existing error is `nullable`, and an argument is renamed or removed only
-  when the older services have it `nullable`. A `frozen` error changes
-  neither.
-- **A new field of the JSON is compatible** — a decoder finds the error by its
-  `id` and reads the keys it knows. A service of 22.02 or later that passes
-  the error on keeps the fields of `ctx` that it doesn't know and drops new
-  top-level fields, so a field that has to pass through an older Oneprovider
-  goes into `ctx`.
-- **The HTTP status code, the errno, the description, and the hint may
-  change** — each service computes them from its own copy of the definitions.
-  A code that another service reads is the exception; see
-  [Overriding the HTTP status code or errno](#overriding-the-http-status-code-or-errno).
-  A change that REST clients or applications on a mount see goes into the
-  release notes.
-
-## Changing the generator's code
+### Python 3.8
 
 ctool's build runs the generator with the system `python3` of the builder
 image, without uv, and that's Python 3.8. So:
 
-- **The code stays runnable on Python 3.8.** Modern typing syntax works in
-  annotations, thanks to `from __future__ import annotations`, which ruff
-  enforces. Where Python evaluates such syntax, as in a type alias or a base
-  class, it fails on 3.8, and so do newer standard library APIs. `make check`
-  catches neither, because it runs on the Python of `.venv`.
-- **Run `make builder-check` as well as `make check`.** It runs the
-  generator in the builder image and compares the output with the output of
-  the Python of `.venv`; see the README's
-  [Development](README.md#development).
+- **The code stays runnable on Python 3.8.** Newer syntax that Python evaluates,
+  as in a type alias or a base class, fails on 3.8, and so do newer standard
+  library APIs. `make check` catches neither, because it runs on the Python of
+  `.venv`.
+- **Run `make builder-check` as well as `make check`.** It needs Docker to run
+  the builder image (`BUILDER_IMAGE` in the Makefile), runs the generator there,
+  and compares the output with the output of `.venv`. Without Docker, run the
+  Python 3.8 diff instead:
+
+  ```bash
+  uv python install 3.8   # once
+  out=$(mktemp -d)
+  make erlang PYTHON=.venv/bin/python && mv generated "$out/venv"
+  uv run --no-project --python 3.8 --with 'pyyaml>=6.0' python -m generators.erlang.gen_erl
+  diff -r "$out/venv" generated && echo "Python 3.8 output matches"
+  ```
+
+  uv's Python and PyYAML aren't the image's, but the Python 3.8 diff fails, as
+  `make builder-check` does, on code that needs a newer Python.
+- **Run the tests on Python 3.8 too.** The builder check and the Python 3.8 diff
+  run only the code that generating the current definitions reaches; the tests
+  also reach the code that refuses an invalid definition:
+
+  ```bash
+  uv run --no-project --python 3.8 --with 'pyyaml>=6.0' --with pytest \
+      python -m pytest
+  ```
+
 - **A new runtime dependency goes into the builder image first.** The team
   builds the image in `dockers-devel`. Propose the dependency in an
   [issue](#reporting-issues) before the change that needs it.
 
-## Argument types
+### What the change does to the generated code
+
+Two checks show what a change does to the generated code. `make check` runs the
+golden test, `tests/test_golden.py`. It generates the files from the
+definitions in `tests/golden/definitions/`, compares them with the expected
+ones in `tests/golden/expected/`, and fails on any difference. When your change
+alters the generated files on purpose, write the expected ones anew; the diff of
+`tests/golden/expected/` then shows what it alters:
+
+```bash
+uv run pytest tests/test_golden.py --update-golden
+```
+
+The before-and-after diff covers what the golden test doesn't: the files
+generated from the real definitions. It compares the whole output without your
+change and with it. For an uncommitted change:
+
+```bash
+out=$(mktemp -d)
+git stash -u                          # set your change aside
+make erlang PYTHON=.venv/bin/python && mv generated "$out/before"
+git stash pop                         # bring it back
+make erlang PYTHON=.venv/bin/python
+diff -r "$out/before" generated
+```
+
+Without an uncommitted change, `git stash -u` saves nothing, and `git stash
+pop` brings back an older stash. With your change committed, check out the
+commit that it starts from in place of `git stash -u`, and your change again
+in place of `git stash pop`; `od_error.erl` then also differs in the commit
+that it stamps.
+
+### Classes, codes, and the error's JSON
+
+- **A new class** needs an entry in `ERROR_CLASSES` in
+  `generators/erlang/constants.py`, which holds the classes of the reference's
+  [class table](docs/reference.md#classes), and a row in that table; say in the
+  pull request why no class there fits.
+- **A new HTTP status code** for an override needs an entry in
+  `HTTP_CODE_TO_MACRO` in the same file, and its macro in
+  `ctool/include/http/codes.hrl`.
+- **`ctx`** is built where the error is raised, by `od_error.erl`, which the
+  generator makes from `generators/erlang/templates/od_error.erl.template`. The
+  module and the line stay in responses, since the services' code is public, and
+  a stack trace never goes into `ctx`.
+- **A new field of the JSON** passes an older service only in `ctx`: a
+  service that passes an error on keeps the keys of `ctx` that it doesn't
+  know, and drops the top-level keys that it doesn't know; see
+  [Decoding](docs/reference.md#decoding).
+
+### Adding an argument type
 
 An argument's `type` says how the generated code encodes its value to JSON,
-decodes it from JSON, and prints it in the description. A generator has to
-implement each type. The Erlang generator's implementations are
-in `generators/erlang/error_args/types/`, a class per type.
+decodes it from JSON, and prints it in the description. A list or an enum
+needs no type of its own: a definition writes `{List: <type>}` or
+`{Enum: [<value>, …]}`; see the
+[reference](docs/reference.md#argument-types). A named type is in two places:
+`NAMED_TYPES` in `generators/erlang/definitions.py`, the names that the
+format knows, and `ARG_TYPES` in `generators/erlang/arg_types.py`, the Erlang
+code of each. To add one:
 
-### Available types
-
-| Type | Value |
-|---|---|
-| `AaiService` | AAI (Authentication and Authorization Infrastructure) service type |
-| `AaiSubject` | AAI subject type |
-| `AtmDataType` | automation data type |
-| `AtmDataTypes` | list of automation data types |
-| `AtmStoreTypes` | list of automation store types |
-| `AtmTaskArgumentValueBuilderType` | automation task argument value builder type |
-| `AtmTaskArgumentValueBuilderTypes` | list of automation task argument value builder types |
-| `AtmWorkflowSchemaIds` | list of automation workflow schema IDs |
-| `Atom` | Erlang atom |
-| `Binaries` | list of binary strings |
-| `Binary` | binary string |
-| `DnsServers` | list of DNS servers |
-| `GriEntityType` | GRI (Graph Resource Identifier) entity type |
-| `Integer` | integer number |
-| `InviteTokenType` | invite token type |
-| `Json` | JSON value |
-| `MetricConfig` | time series collection metric configuration |
-| `OnedataError` | Onedata error |
-| `Path` | file system path |
-| `ProviderSupportStage` | provider support stage |
-| `StorageSupportStage` | storage support stage |
-| `TokenType` | token type |
-| `TscLayout` | time series collection layout |
-| `UnverifiedCaveat` | unverified caveat |
-
-<!-- FLAG: VFS-12587 changes this: `AtmDataTypes` and `AtmTaskArgumentValueBuilderTypes` are replaced with a list of `AtmDataType` and of `AtmTaskArgumentValueBuilderType` -->
-<!-- FLAG: VFS-12588 changes this: `Atom` is replaced with an enum type with a concrete set of values -->
-<!-- FLAG: VFS-12589 changes this: `Path` is removed -->
-
-### Adding a type
-
-For the Erlang generator:
-
-1. Create a file in `generators/erlang/error_args/types/`.
-2. Define in it a class that inherits from `ErrorArgType` and sets the
-   [attributes](#type-attributes) in which the type differs from the
-   defaults. The name of the class is the type's name in the definitions, and
-   the generator finds the class by itself: a new type needs no
-   registration.
+1. Add its name to `NAMED_TYPES`, and an entry to `ARG_TYPES`: the name, and
+   an `ArgType` that sets the [attributes](#type-attributes) in which the type
+   differs from the defaults. A test checks that `NAMED_TYPES` and
+   `ARG_TYPES` have the same names.
 
    ```python
-   from __future__ import annotations
-
-   from typing import ClassVar
-
-   from ..base import ErrorArgType
-   from ..translation.expressions import SimpleExpression
-   from ..translation.strategies import CustomStrategy, JsonEncodingStrategy
-
-
-   class MyType(ErrorArgType):
-       """My custom type."""
-
-       fmt_control_sequence: ClassVar[str] = "~ts"
-       json_encoding_strategy: ClassVar[JsonEncodingStrategy] = CustomStrategy(
-           SimpleExpression("my_module:to_json({erl_var})")
-       )
+   "MyType": ArgType(
+       fmt_control_sequence="~ts",
+       to_json="my_module:to_json({value})",
+       from_json="my_module:from_json({json})",
+   ),
    ```
 
-   The functions that its strategies call, such as `my_module:to_json/1`,
+   The functions that its expressions call, such as `my_module:to_json/1`,
    live in ctool, where the generated code runs.
-
-3. Add the type to the table of [available types](#available-types).
-4. Run `make check` and `make builder-check`: a type is part of the
-   [generator's code](#changing-the-generators-code).
+2. Add an argument of the type to
+   `tests/golden/definitions/types/all_types.yaml`, with its placeholder in
+   the description, and write the expected files anew:
+   `uv run pytest tests/test_golden.py --update-golden`. The diff of
+   `tests/golden/expected/types/od_error_all_types.erl` shows the code that
+   the type generates; `errors.hrl` changes with it. A test checks that
+   `all_types.yaml` has an argument of every named type.
+3. Add the type to the reference's table of
+   [argument types](docs/reference.md#argument-types), with its JSON form.
+   When its `fmt_control_sequence` isn't `~ts`, add it also to the types
+   printed as a number or a term in the [rules](docs/reference.md#a-definition)
+   that the generator checks; when [a list can hold it](#lists-of-the-type),
+   add it to the types of `List` in the table.
+4. Run the checks of [Changing the Erlang
+   generator](#changing-the-erlang-generator).
 5. Commit, and [submit the change](#submitting-a-change); the team then
    [takes it to ctool](#taking-a-change-to-ctool).
 
 #### Type attributes
 
-A class sets what differs from the defaults of `ErrorArgType`:
+An `ArgType` sets what differs from these defaults:
 
-| Attribute | Decides | Default |
-|---|---|---|
-| `fmt_control_sequence` | the Erlang format control sequence that prints the value in the description | `~w` |
-| `json_encoding_strategy` | how the value is encoded to JSON | `DirectStrategy()` |
-| `json_decoding_strategy` | how the value is decoded from JSON | `DirectStrategy()` |
-| `print_encoding_strategy` | how the value is turned into what the description prints | `DirectStrategy()` |
+| Attribute | Decides | Names the value by | Default |
+|---|---|---|---|
+| `fmt_control_sequence` | the Erlang format control sequence that prints what `to_print` yields, such as `~ts` for a binary | — | `~w` |
+| `to_json` | the JSON form of the value | `{value}` | `{value}`, the value as it is |
+| `from_json` | the value, from its JSON form | `{json}` | `{json}`, the JSON form as it is |
+| `to_print` | what the description prints | `{value}` or `{json}` | `{value}`, the value as it is |
 
-The strategies are in `generators/erlang/error_args/translation/strategies.py`:
+`TokenType` sets all four attributes.
 
-- **`DirectStrategy()`** — uses the value unchanged.
-- **`CustomStrategy(expression)`** — passes the value through an Erlang
-  expression, such as the call of a function.
-- **`FromJsonStrategy()`** — for printing alone: prints the JSON form of the
-  value.
-- **`CSVPrintEncodingStrategy`** — a ready-made `CustomStrategy` that calls
-  `od_error:format_csv/1` on the JSON form, for printing.
+The type of a `nullable` argument that the description prints needs `~ts` as
+its `fmt_control_sequence`: the generator refuses any other there.
 
-An expression names the value by a placeholder: `{erl_var}` is the Erlang
-variable that holds the value, and `{json_var}` the one that holds its JSON
-form. Encoding to JSON offers `{erl_var}`, decoding from JSON `{json_var}`,
-and printing both; a placeholder that the strategy doesn't offer stops the
-generator with an error. The generator fills the placeholders with Python's
-`str.format`, so a brace of the Erlang code in an expression is doubled:
-`{{ok, _}}`.
+The last three attributes are Erlang expressions, in which `{value}` stands
+for the variable that holds the value, and `{json}` for the one that holds its
+JSON form. An expression:
 
-The example above sets only `json_encoding_strategy`, so decoding gives the
-argument the value's JSON form unchanged.
-`generators/erlang/error_args/types/token_type.py` is a type that sets all
-three strategy attributes.
+- **Uses its placeholder and no other `{name}`** — `ArgType` refuses, when
+  it's built, an expression without its placeholder or with any other, which
+  the generator would leave in the Erlang as it is. The check counts every
+  word in braces, so a tuple of one atom takes spaces: `{ error }`.
+- **Writes Erlang braces as they are** — as in `{ok, _}`.
+- **May span several lines** — the lines after the first keep their
+  indentation relative to it.
+- **Binds no variable** — a second argument of the type in the same error
+  would bind it again in the same function, where Erlang reads the second
+  binding as a match or refuses it. Match with `_`, and use the placeholder
+  again.
+- **Generates no code when it's only its placeholder** — the module then uses
+  the variable itself, with no line of its own: `to_print="{json}"` prints the
+  JSON form as it is.
 
-## Adding a POSIX error code
+`DnsServer`'s `to_json` spans several lines and binds no variable:
 
-`ERRNOS` in `generators/erlang/constants.py` holds the POSIX error codes
-known to Onedata: a name for every error number of Linux, and two second
-names that are codes of their own, `EWOULDBLOCK` for `EAGAIN` and `ENOTSUP`
-for `EOPNOTSUPP`. It's the single
-source of what the generated Erlang code knows about them:
+```python
+to_json="""case {value} of
+    default -> <<"system defaults">>;
+    _ -> element(2, {ok, _} = ip_utils:to_binary({value}))
+end""",
+```
 
-- **`errno.hrl`** — a `?EXXX` macro per code, plus the aliases of
-  `ERRNO_ALIASES`: other names of these codes, as macros only, such as
-  `?ENOATTR` for `?ENODATA`; no other generated list holds the aliases.
-- **`od_error:errno()`** — the type of these codes (and `?OK`).
-- **`errors:is_posix_code/1`** — `true` for exactly these codes.
-- **`errors:posix_codes/0`** — the list of these codes, without `?OK`.
+#### Lists of the type
 
-The generator validates the `errno` field of an error definition against the
-same list. A code is added when Linux adds an error number: the list
-already names every one.
+A list of the type, `{List: MyType}`, needs no entry of its own: it applies the
+type's expressions to each element, and prints the elements' JSON forms,
+comma-separated. So a list takes only a type whose `fmt_control_sequence` is
+`~ts`, and whose `to_print` is `{json}`, or `{value}` with `to_json` at its
+default; the generator refuses any other.
 
-A new code has to reach each place below by hand. On its way from a storage
-helper to Oneclient it passes the NIF, `errors:is_posix_code/1`, the enum, and
-helpers' translation, in this order.
+## Docs
 
-> [!WARNING]
-> **A Oneclient that doesn't know a value of `Status.Code` waits until its
-> timeout.** The field is `required`, so such a Oneclient drops the whole
-> message that holds the value.
+The docs are in `docs/`: [`reference.md`](docs/reference.md) describes the
+definitions for whoever consumes the errors or generates code from them, and
+`internals/` says how the Erlang generator works. Each doc names its reader in
+the `audience` field at its top: `integrator` for the reference,
+`maintainer` for the generator's internals.
 
-- [ ] `op-worker/c_src/helpers/helpers_nif.cc#error_to_atom`, which names the
-      error that a storage helper raises. It holds one name per number, the
-      one that the error definitions use: `eagain` and `enotsup`, not
-      `ewouldblock` and `eopnotsupp`. No test checks that it holds every code:
-      a number that it doesn't find reaches op-worker as an atom made of the
-      error's message text, which isn't a POSIX code, and op-worker answers
-      Oneclient with `EAGAIN`.
-- [ ] `ERRNOS`, which `errors:is_posix_code/1` is generated from, and the
-      code's HTTP status in `definitions/posix/posix.yaml`, by the table
-      [below](#the-posix-error). The file gives 400 to a code that
-      it doesn't name, so add a clause when another status fits the code
-      better. The change then goes to ctool, with a row for the code in
-      `posix_http_code_test_/0` in `ctool/test/errors_tests.erl`; see
-      [Taking a change to ctool](#taking-a-change-to-ctool).
-- [ ] The `Status.Code` enum in `clproto/proto/common_messages.proto`. An
-      eunit test of op-worker compares the enum with `errors:posix_codes/0`.
-- [ ] `helpers/src/messages/status.cc#GetTranslation`, which maps a value of
-      the enum to a `std::errc` on the client's side. A unit test of helpers
-      checks that every value of the enum has a translation.
-- [ ] The pins that carry the enum and the translation: helpers' `clproto`
-      submodule, op-worker's `clproto` and `helpers` in `rebar.config` and
-      `rebar.lock`, and Oneclient's `helpers` submodule.
+A change to what a definition means, or to what the generator does, updates the
+doc that states it in the same pull request. A doc lists the files it describes
+under `source_modules`, so a search finds the docs of a file. A doc's
+`source_commits` names the commits that the doc was last checked against: bump
+it only when you re-read the whole doc against the code of your change.
 
-Other lists translate the codes for their users, and none of them needs every
-code:
-
-- **OneS3** — for a code that it lacks,
-  `oneclient/s3/s3Exception.cc#S3Exception::raiseFromSystemError` answers
-  `InternalServerError`.
-- **OnedataRESTFS** — it reads
-  `onedatarestfs/fs/onedatarestfs/errors.py#POSIX_TO_PYFS_ERROR_MAP` only
-  for a `posix` error with HTTP 400, so the map matters for the codes that
-  `posix.yaml` gives 400; for a code that the map lacks, it gives `FSError`.
-- **The GUI** — its texts are in
-  `onedata-gui-common/app/locales/en/onedata-gui-common/errors/backend-errors.js`,
-  and a code that they lack gets none.
-
-### The `posix` error
-
-`posix` (`definitions/posix/posix.yaml`) carries the errno as its argument,
-so its HTTP status code comes from the errno: the definition holds
-`to_http_code/1` as Erlang code, by the classes below, and has no class
-itself. `errorOnNodes` (`onepanel/on_nodes.yaml`) is the other definition
-without a class: it takes the HTTP status code of the error inside it.
-
-| errno | Class | HTTP |
-|---|---|---|
-| `ENOENT` | `NOT_FOUND` | 404 |
-| `EACCES`, `EPERM`, `EROFS` | `PERMISSION_DENIED` | 403 |
-| `EEXIST` | `ALREADY_EXISTS` | 409 |
-| `ENOTEMPTY`, `EBUSY`, `EINPROGRESS`, `ENOTSUP`, `EOPNOTSUPP`, `ENOSYS` | `FAILED_PRECONDITION` | 409 |
-| `ENOSPC`, `EDQUOT` | `RESOURCE_EXHAUSTED` | 409 |
-| `ECANCELED` | `ABORTED` | 409 |
-| `EAGAIN`, `EWOULDBLOCK`, `ETIMEDOUT`, the network codes (`ENETUNREACH`, `ENETDOWN`, `EHOSTUNREACH`, `ECONNREFUSED`, `ECONNRESET`, `ENOTCONN`, `EHOSTDOWN`, `ENONET`, `ESHUTDOWN`, `ECOMM`), `EKEYEXPIRED` | `UNAVAILABLE` | 503 |
-| `EIO`, `EREMOTEIO`, `EUCLEAN`, `EHWPOISON`, `ESTALE`, `ENOKEY`, `EKEYREVOKED`, `EKEYREJECTED`, `ENOMEDIUM`, `EMEDIUMTYPE` | `INTERNAL` | 500 |
-| any other, such as `ENODATA` or `EINVAL` | `INVALID_ARGUMENT` | 400 |
-
-The table goes the other way from the [class table](#choosing-a-class), from an errno to a class,
-and the two don't mirror each other. `EPERM`, for one, is the errno of
-`FAILED_PRECONDITION`: Linux returns it when the state of a file forbids an
-operation, as
-[unlink(2)](https://man7.org/linux/man-pages/man2/unlink.2.html#ERRORS)
-does for an immutable file. A `posix` error with `EPERM` gets 403, as one
-with `EACCES` does: op-worker raises it, among other places, for a space
-privilege that the user lacks
-(`op-worker/src/logic/space_logic.erl#assert_has_eff_privilege/3`).
+```bash
+grep -rl "generators/erlang/arg_types.py" docs/
+```
 
 ## Taking a change to ctool
 
-This is the team's step: a contributor from outside the team stops at the
-pull request, and the team takes the change to ctool after the merge.
+This is the team's step: a contributor from outside the team stops at the pull
+request, and the team prepares the matching bump in ctool and merges the two
+pull requests together.
 
-ctool keeps this repository as its `onedata_errors` submodule and tracks the
-generated files in git. Its build runs `ctool/scripts/generate_errors.sh`,
-which calls `make erlang` when the submodule's commit differs from the one
-that the files were last generated from. So a change to this repository
-reaches ctool as one commit, the bump of the submodule with the regenerated
-files:
+ctool keeps this repository as its `onedata_errors` submodule, tracks the
+generated files in git, and regenerates them in its build when the
+submodule's commit differs from the one it last generated from; see
+[The way to ctool](docs/internals/erlang-generator.md#the-way-to-ctool). So a
+change to this repository reaches ctool as one commit, the bump of the
+submodule with the regenerated files:
 
-1. Commit the change here and push it. `generate_errors.sh` compares
-   commits, so it doesn't regenerate from an uncommitted change in the
-   submodule. And ctool's `.gitmodules` gives the submodule the relative
-   URL `../onedata-errors.git`, which resolves next to the remote that ctool
-   was cloned from: in a clone of Onedata's ctool, the submodule fetches
-   from Onedata's repository, which has to hold the commit. A merged pull
-   request's commits are there already, under their own hashes.
+1. Take the head commit of the change's pull request, once it's pushed: the
+   merge keeps it on `develop`, as the merge commit's second parent. The build
+   compares commits, so it doesn't regenerate from an uncommitted change in the
+   submodule.
 2. In ctool, move the `onedata_errors` submodule to that commit, `COMMIT`,
    and stage it:
 
@@ -703,8 +559,9 @@ files:
 
    The build first checks the submodule out at the commit that ctool records,
    which undoes a bump that isn't staged.
-3. Build ctool with `make`. The build regenerates the errors and copies them
-   over the tracked files.
+3. Build ctool with `make` in its root. The build regenerates the errors with
+   the `python3` on your `PATH`, which needs PyYAML, and copies them over the
+   tracked files.
 4. Update `ctool/test/errors_tests.erl`:
    - For a new error, add its test case to `testcases/0`: the suite fails on
      an error that it doesn't test.
@@ -712,17 +569,77 @@ files:
      `http_code_and_errno_test_/0` with the new code and errno.
 5. Commit the bump together with the regenerated files.
 
-A service gets the change when it moves its ctool ref, in `rebar.config` and
-`rebar.lock`.
+A service gets the change when it moves its ctool ref.
+
+## Adding a POSIX error code
+
+A code is added only when Linux adds an error number: `ERRNOS` in
+`generators/erlang/constants.py` already names every one; see the
+[reference](docs/reference.md#a-definition). `ERRNOS` is the single source of
+what the generated Erlang code knows about the codes: the macros of `errno.hrl`
+(plus the aliases of `ERRNO_ALIASES`, such as `?ENOATTR` for `?ENODATA`, as
+macros only), the type `od_error:errno()`, `errors:is_posix_code/1`, and
+`errors:posix_codes/0`. The generator also validates the `errno` field of a
+definition against it.
+
+An argument of the type `Errno`, such as `posix`'s, encodes and decodes only
+the codes that `errors:is_posix_code/1` accepts. So a service of 26.0 or newer
+whose `ERRNOS` lacks a new code reads a `posix` error with it as unrecognized;
+see the reference's [Stability](docs/reference.md#stability).
+
+Beyond this repository, a new code has to reach each place below by hand. On
+its way from a storage helper to Oneclient it passes the NIF,
+`errors:is_posix_code/1`, the enum, and helpers' translation, in this order.
+
+> [!WARNING]
+> **A Oneclient that doesn't know a value of `Status.Code` waits until its
+> timeout.** The field is `required`, so such a Oneclient drops the whole
+> message that holds the value.
+
+- [ ] `op-worker/c_src/helpers/helpers_nif.cc#error_to_atom`, which names the
+      error that a storage helper raises. It holds one name per number, the one
+      that the error definitions use: `eagain` and `enotsup`, not `ewouldblock`
+      and `eopnotsupp`. No test checks that it holds every code: a number that
+      it doesn't find reaches op-worker as an atom made of the error's message
+      text. That atom isn't a POSIX code, and op-worker answers Oneclient with
+      `EAGAIN`.
+- [ ] `ERRNOS`, which `errors:is_posix_code/1` is generated from, and the
+      code's HTTP status code in `definitions/posix/posix.yaml`, described in
+      the reference's [table for
+      `posix`](docs/reference.md#errors-partly-written-in-erlang). The file
+      gives 400 to a code that it doesn't name, so add a clause when another
+      status fits the code better. A new code changes the expected
+      `errno.hrl`, `errors.erl`, and `od_error.erl` of the golden test: write
+      them anew with `uv run pytest tests/test_golden.py --update-golden`.
+      The change then goes to ctool, with a row for
+      the code in `posix_http_code_test_/0` in `ctool/test/errors_tests.erl`;
+      see [Taking a change to ctool](#taking-a-change-to-ctool).
+- [ ] The `Status.Code` enum in `clproto/proto/common_messages.proto`. An
+      eunit test of op-worker compares the enum with `errors:posix_codes/0`.
+- [ ] `helpers/src/messages/status.cc#GetTranslation`, which maps a value of
+      the enum to a `std::errc` on the client's side. A unit test of helpers
+      checks that every value of the enum has a translation.
+- [ ] The pins that carry the enum and the translation: helpers' `clproto`
+      submodule, op-worker's `clproto` and `helpers` in `rebar.config` and
+      `rebar.lock`, and Oneclient's `helpers` submodule.
+
+Other components translate the codes for their users, and none of them needs
+every code:
+
+| Component | Where it translates the codes | For a code that it lacks |
+|---|---|---|
+| OneS3 | `oneclient/s3/s3Exception.cc#S3Exception::raiseFromSystemError` | answers `InternalServerError` |
+| OnedataRESTFS | `onedatarestfs/fs/onedatarestfs/errors.py#POSIX_TO_PYFS_ERROR_MAP`, read only for a `posix` error with HTTP 400 | gives `FSError` |
+| the GUI | `onedata-gui-common/app/locales/en/onedata-gui-common/errors/backend-errors.js` | shows no text |
 
 ## Submitting a change
 
 1. Fork the repository and create a branch from `develop`.
 2. Make your change, and run `make format` and `make check`; for a change
-   to the [generator's code](#changing-the-generators-code),
-   `make builder-check` too.
-3. Open a pull request against `develop`. Once it's merged, the team takes
-   the change to ctool; see
+   to the generator's code, the checks of
+   [Changing the Erlang generator](#changing-the-erlang-generator).
+3. Open a pull request against `develop`. The team prepares the matching bump in
+   ctool and merges it together with your pull request; see
    [Taking a change to ctool](#taking-a-change-to-ctool).
 
 ## Reporting issues

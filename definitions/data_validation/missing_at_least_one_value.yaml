@@ -2,7 +2,8 @@ id: missingAtLeastOneValue
 class: INVALID_ARGUMENT
 args:
   - name: keys
-    type: Binaries
+    type:
+      List: Binary
     # note: keys may be atoms
 description: >-
   The request data was missing some values; you must provide at least one of: {keys}.

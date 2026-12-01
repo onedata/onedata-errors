@@ -4,6 +4,7 @@ args:
   - name: key
     type: Binary
   - name: allowed
-    type: Binaries
+    type:
+      List: Binary
 description: >-
   Bad value: provided "{key}" must be one of: {allowed}.

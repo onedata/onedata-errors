@@ -3,7 +3,8 @@ args:
   - name: error
     type: OnedataError
   - name: hostnames
-    type: Binaries
+    type:
+      List: Binary
 description: >-
   The operation failed on the nodes {hostnames}: {error}
 http_code: |

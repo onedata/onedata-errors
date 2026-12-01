@@ -2,7 +2,8 @@ id: dnsServersUnreachable
 class: UNAVAILABLE
 args:
   - name: servers
-    type: DnsServers
+    type:
+      List: DnsServer
 description: >-
   Could not query any of the DNS servers {servers}.
 hint: >-

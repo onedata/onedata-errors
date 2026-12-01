@@ -9,12 +9,8 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 import re
 
 from generators.erlang.constants import ERRNO_ALIASES, ERRNOS
-from generators.erlang.generators.errno_codes import (
-    build_errno_type,
-    build_is_posix_code_clauses,
-    build_posix_codes_clause,
-)
-from generators.erlang.generators.utils import MAX_LINE_LENGTH
+from generators.erlang.errno import errno_type, is_posix_code_clauses, posix_codes_clause
+from generators.erlang.render import MAX_LINE_LENGTH
 
 MACRO_RE = re.compile(r"\?(\w+)")
 
@@ -31,15 +27,15 @@ def test_aliases_point_to_errnos() -> None:
 
 
 def test_errno_type_covers_ok_and_all_errnos() -> None:
-    errno_type = build_errno_type()
+    spec = errno_type()
 
-    assert MACRO_RE.findall(errno_type) == ["OK", *ERRNOS]
-    assert errno_type.endswith(".")
-    assert all(len(line) <= MAX_LINE_LENGTH for line in errno_type.splitlines())
+    assert MACRO_RE.findall(spec) == ["OK", *ERRNOS]
+    assert spec.endswith(".")
+    assert all(len(line) <= MAX_LINE_LENGTH for line in spec.splitlines())
 
 
 def test_is_posix_code_accepts_only_errnos() -> None:
-    *errno_clauses, fallback_clause = build_is_posix_code_clauses().splitlines()
+    *errno_clauses, fallback_clause = is_posix_code_clauses().splitlines()
 
     # ?OK is a success status, not an error code
     assert errno_clauses == [f"is_posix_code(?{code}) -> true;" for code in ERRNOS]
@@ -47,7 +43,7 @@ def test_is_posix_code_accepts_only_errnos() -> None:
 
 
 def test_posix_codes_lists_all_errnos() -> None:
-    posix_codes = build_posix_codes_clause()
+    posix_codes = posix_codes_clause()
 
     # ?OK is a success status, not an error code
     assert MACRO_RE.findall(posix_codes) == list(ERRNOS)

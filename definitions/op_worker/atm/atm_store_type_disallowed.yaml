@@ -4,7 +4,8 @@ args:
   - name: atmStoreSchemaId
     type: Binary
   - name: allowed
-    type: AtmStoreTypes
+    type:
+      List: AtmStoreType
 description: >-
   The type of the automation store "{atmStoreSchemaId}" is not one of the allowed
   types: {allowed}.

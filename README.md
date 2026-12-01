@@ -1,76 +1,100 @@
 # Onedata errors
 
-`onedata-errors` holds the definitions of the errors that Onedata services
-report, and the generators that turn them into error-handling code. An error
-is defined once, in a YAML file: its ID, its class, its description, and, when
-it has them, its arguments and a hint. The class says what the client has to
-do about the error, and gives it its HTTP status code and POSIX error code.
-Every service then handles the error and reports it in its REST API the same
-way.
+`onedata-errors` is the catalog of the errors that Onedata services report. Each
+error is defined once, in a YAML file: its `id`, its class, which says what the
+client has to do about it, the values it carries, and the text that a person
+reads. Every service reports an error the same way, so a client recognizes it by
+its `id`, whichever service reports it. The repository also holds a generator
+that turns the definitions into Erlang code for the Onedata services; another
+system can generate its own code from the same files, except for the few errors
+that are partly written in Erlang; see the
+[reference](docs/reference.md#errors-partly-written-in-erlang).
 
-A definition reaches a service in three steps:
+## Definitions
 
-1. You define the error in a YAML file under `definitions/`; see
-   [Defining an error](CONTRIBUTING.md#defining-an-error).
-2. A generator turns the definitions into code. You don't have to run it:
-   `make check` runs it here, and ctool's build in step 3; see
-   [Generating the code](#generating-the-code). Erlang is the only target,
-   in `generators/erlang/`.
-3. The change goes to ctool, the library that the Erlang services share:
-   its build runs the generator, and its repository holds the generated
-   code. The team takes it there; see
+The definitions are in `definitions/`, in a directory per category. One of
+them, `definitions/general/service_unavailable.yaml`:
+
+```yaml
+id: serviceUnavailable
+class: UNAVAILABLE
+description: >-
+  The service required for this operation is currently unavailable (offline, unreachable, or disrupted).
+hint: >-
+  Retry the request later.
+```
+
+A service reports this error as JSON, under the key `error` of a REST
+response, with the HTTP status code 503 that its class gives it:
+
+```json
+{
+  "id": "serviceUnavailable",
+  "description": "The service required for this operation is currently unavailable (offline, unreachable, or disrupted).",
+  "hint": "Retry the request later.",
+  "ctx": {
+    "timestamp": "2026-11-11T14:39:15.886Z",
+    "serviceReleaseVersion": "…",
+    "serviceId": "…",
+    "serviceDomain": "…",
+    "serviceBuildVersion": "…",
+    "service": "opw",
+    "onedataErrorsRevision": "…",
+    "module": "…",
+    "line": 42
+  }
+}
+```
+
+The [reference](docs/reference.md) describes every field of a definition,
+the classes, the argument types, and the error's JSON.
+
+## Generated code
+
+The generator in `generators/erlang/` turns the definitions into code for
+ctool, the library that the Erlang services of Onedata share:
+
+1. An error is defined or changed here; see
+   [CONTRIBUTING](CONTRIBUTING.md#defining-an-error).
+2. ctool's build runs the generator, and its repository holds the generated
+   code. The team takes each change there; see
    [Taking a change to ctool](CONTRIBUTING.md#taking-a-change-to-ctool).
-   A service gets the error when it moves to that commit of ctool.
+3. A service gets the error when it moves to that commit of ctool.
 
-## Generating the code
-
-Clone the repository, or your fork of it when you plan a pull request; see
-[Submitting a change](CONTRIBUTING.md#submitting-a-change). You need:
-
-- **[uv](https://docs.astral.sh/uv/)** — creates `.venv` with the
-  dependencies.
-- **`git`** — the generator stamps the repository's commit into
-  `od_error.erl`, and writes `unknown` without it.
+To see what a definition turns into, generate the code with
+[uv](https://docs.astral.sh/uv/):
 
 ```bash
 make sync                             # create .venv (uv sync)
 make erlang PYTHON=.venv/bin/python   # generate with the Python of .venv
 ```
 
-`make erlang` without `PYTHON` runs the `python3` on your `PATH`, which then
-needs PyYAML, the generator's only dependency. ctool's build runs it that
-way.
+The code goes to `generated/erlang/`, which git ignores here: it's committed
+in ctool. How the generator works is in
+[The Erlang generator](docs/internals/erlang-generator.md).
 
-The generator reads `definitions/` and writes to `generated/erlang/`, both
-relative to the working directory, which under `make` is the repository root.
-Git ignores the output here: it's committed in ctool. Run the generator to see
-what a definition turns into.
+## Documentation
 
-| Output | Holds |
-|---|---|
-| `errno.hrl` | a macro per POSIX error code (`?EXXX`) |
-| `error_attrs.hrl` | the ID of every error and the name of its module, as macros, and a map from ID to module |
-| `errors.hrl` | the error macros (`?ERR_*`) and the record definitions |
-| `errors.erl` | the interface that a service calls: `to_json/1`, `from_json/1`, `to_http_code/1`, `to_errno/1`, `is_known_error/1`, `is_posix_code/1`, and `posix_codes/0` |
-| `od_error.erl` | the behaviour specification, the common types, and utility functions |
-| `types/` | a module per error, in a directory per category; each implements the `od_error` behaviour for its error, and a [deprecated](CONTRIBUTING.md#erlang-specific-keys) error has none |
+- [Error definitions](docs/reference.md) — each field of a definition, the
+  classes and argument types, the error's JSON, and what stays stable between
+  versions.
+- [The Erlang generator](docs/internals/erlang-generator.md) — how the
+  generator turns the definitions into code, and how the code reaches ctool.
+- [CONTRIBUTING](CONTRIBUTING.md) — how to add or change an error, change the
+  generator, and take a change to the services.
 
-## Development
+## Compatibility
 
-ruff lints and formats the generator, mypy type-checks it, and pytest tests
-it, all through uv:
+An error's `id` never changes, and the `id` of a removed error is never used
+again; what else stays the same between versions is in the reference's
+[Stability](docs/reference.md#stability). A service has the definitions of the
+commit of this repository that its ctool pins, and the errors it reports carry
+that commit in `ctx` as `onedataErrorsRevision`. Generate from `develop` for the
+newest Onedata; for an older version, from the commit that its ctool pins.
 
-```bash
-make format          # autofix + format (run before committing)
-make check           # lint, type-check, and test
-make builder-check   # generator output on the builder's Python 3.8 (requires docker)
-```
+The generator's code runs on Python 3.8, the Python of the image that ctool's
+build runs in; the development setup uses Python 3.12 or later.
 
-`make builder-check` needs Docker to run the builder image, the image that
-ctool's build runs in (`BUILDER_IMAGE` in the Makefile). It runs
-the generator there, on the image's Python 3.8, and compares the output
-with the output of `.venv`. A change to the generator's code needs it; see
-[Changing the generator's code](CONTRIBUTING.md#changing-the-generators-code).
+## License
 
-`make help` lists all targets. The tests in `tests/` check the consistency of
-the error definitions and run the generator end to end.
+MIT; see [LICENSE.txt](LICENSE.txt).
