@@ -1,10 +1,10 @@
 id: atmTaskResultDispatchFailed
+class: INVALID_ARGUMENT
 args:
   - name: atmStoreSchemaId
     type: Binary
   - name: specificError
     type: OnedataError
 description: >-
-  Failed to dispatch automation task execution result to automation store
+  Could not dispatch the automation task result to the automation store
   "{atmStoreSchemaId}": {specificError}
-http_code: 400

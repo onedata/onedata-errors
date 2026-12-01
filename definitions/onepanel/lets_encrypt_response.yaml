@@ -1,4 +1,5 @@
 id: letsEncryptResponse
+class: FAILED_PRECONDITION
 args:
   - name: problemDocument
     type: Json
@@ -6,5 +7,4 @@ args:
   - name: errorMessage
     type: Binary
 description: >-
-  Bad Let's Encrypt response: {errorMessage}. See the details for more information.
-http_code: 400
+  The Let's Encrypt server returned an error: {errorMessage}.

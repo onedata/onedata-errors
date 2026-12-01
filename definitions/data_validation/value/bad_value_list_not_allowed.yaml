@@ -1,11 +1,11 @@
 id: badValueListNotAllowed
+class: INVALID_ARGUMENT
 args:
   - name: key
     type: Binary
   - name: allowed
-    type: Binaries
+    type:
+      List: Binary
 description: >-
   Bad value: provided "{key}" must be a list containing zero or more following
   values: {allowed}.
-http_code: 400
-errno: EINVAL

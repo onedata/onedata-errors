@@ -1,8 +1,10 @@
 id: atmLambdaInUse
+class: FAILED_PRECONDITION
 args:
   - name: atmWorkflowSchemas
-    type: AtmWorkflowSchemaIds
+    type:
+      List: Binary
 description: >-
-  This lambda cannot be removed because it is used by the following workflow
-  schemas: {atmWorkflowSchemas}.
-http_code: 403
+  Cannot remove the lambda because the workflow schemas {atmWorkflowSchemas} use it.
+hint: >-
+  Remove the lambda from these workflow schemas first.

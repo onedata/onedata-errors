@@ -1,7 +1,9 @@
 id: atmLaneEmpty
+# Onezone accepts such a schema. Oneprovider does not execute it yet.
+class: UNIMPLEMENTED
 args:
   - name: atmLaneSchemaId
     type: Binary
 description: >-
-  Bad automation lane: lane (ID: "{atmLaneSchemaId}") must not be empty.
-http_code: 400
+  Cannot execute the automation lane "{atmLaneSchemaId}" because it has no parallel
+  boxes.

@@ -1,6 +1,7 @@
 id: cannotDeleteNonEmptyHandleService
+class: FAILED_PRECONDITION
 description: >-
-  This handle service cannot be deleted as it still has some handles registered.
-  All the handles would have to be deleted first, but proceed with caution as
-  Public Data records should be persistent.
-http_code: 400
+  Cannot delete the handle service because it still has registered handles.
+hint: >-
+  Delete all handles of the handle service first. WARNING: Public Data records are
+  meant to be persistent.

@@ -1,0 +1,23 @@
+id: nullable
+class: INVALID_ARGUMENT
+args:
+  - name: noJsonNotPrinted
+    type: FixtureNoJson
+    nullable: true
+  - name: noJsonValuePrinted
+    type: FixtureNoJson
+    nullable: true
+  - name: noJsonJsonPrinted
+    type: FixtureNoJsonJsonPrinted
+    nullable: true
+  - name: noJsonCodePrinted
+    type: FixtureNoJsonCodePrinted
+    nullable: true
+  - name: jsonValuePrinted
+    type: FixtureJson
+    nullable: true
+  - name: jsonCodePrinted
+    type: FixtureJsonCodePrinted
+    nullable: true
+description: >-
+  Printed: {noJsonValuePrinted}, {noJsonJsonPrinted}, {noJsonCodePrinted}, {jsonValuePrinted}, {jsonCodePrinted}.

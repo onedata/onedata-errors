@@ -1,7 +1,9 @@
 id: noServiceNodes
+class: FAILED_PRECONDITION
 args:
   - name: service
     type: Binary
 description: >-
-  Service "{service}" is not deployed on any node.
-http_code: 400
+  The service "{service}" is not deployed on any node.
+hint: >-
+  Deploy the service first.

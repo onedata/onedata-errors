@@ -1,7 +1,7 @@
 id: storageInUse
+class: FAILED_PRECONDITION
 description: >-
-  The specified storage backend already supports a space 
-  (imported storage backends cannot support more than one space).
-http_code: 400
-errno: EBUSY
-
+  The storage backend already supports a space (an imported storage backend can
+  support only one space).
+hint: >-
+  If you are removing the storage backend, revoke its space supports first.

@@ -1,4 +1,4 @@
 id: cannotAddRelationToSelf
+class: INVALID_ARGUMENT
 description: >-
-  Cannot add relation to self.
-http_code: 400
+  Cannot add a relation between an entity and itself.

@@ -1,8 +1,7 @@
 id: inviteTokenConsumerInvalid
+class: PERMISSION_DENIED
 args:
   - name: consumer
     type: AaiSubject
 description: >-
-  The consumer "{consumer}" is invalid for this type of invite token.
-http_code: 400
-errno: EINVAL
+  The consumer "{consumer}" cannot use an invite token of this type.

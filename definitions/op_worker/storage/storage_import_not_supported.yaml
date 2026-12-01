@@ -1,12 +1,12 @@
 id: storageImportNotSupported
+class: UNIMPLEMENTED
 args:
   - name: storageId
     type: Binary
   - name: objectStorages
-    type: Binaries
+    type:
+      List: Binary
 description: >-
-  Cannot configure storage import for the storage backend "{storageId}". 
-  This operation requires a storage backend with canonical path type and 
-  for object storage (any of: {objectStorages}), it requires the block size set to 0.
-http_code: 400
-errno: ENOTSUP
+  Cannot configure storage import for the storage backend "{storageId}": it requires
+  the canonical path type, and for an object storage ({objectStorages}) a block size
+  of 0.

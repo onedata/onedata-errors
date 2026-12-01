@@ -1,9 +1,9 @@
 id: atmDataTypeUnverified
+class: INVALID_ARGUMENT
 args:
   - name: value
     type: Json
   - name: expType
     type: AtmDataType
 description: >-
-  Provided value is not of expected type: {expType}.
-http_code: 400
+  The value is not of the expected type "{expType}".

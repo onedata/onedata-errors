@@ -1,5 +1,4 @@
 id: requiresAutoStorageImportMode
+class: UNIMPLEMENTED
 description: >-
   This operation requires a space with auto storage import mode.
-http_code: 400
-errno: EINVAL

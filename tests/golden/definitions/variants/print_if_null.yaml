@@ -1,0 +1,29 @@
+id: printIfNull
+class: INVALID_ARGUMENT
+args:
+  - name: noJsonValuePrinted
+    type: FixtureNoJson
+    nullable: true
+    print_if_null: nothing
+  - name: noJsonJsonPrinted
+    type: FixtureNoJsonJsonPrinted
+    nullable: true
+    print_if_null: nothing
+  - name: noJsonCodePrinted
+    type: FixtureNoJsonCodePrinted
+    nullable: true
+    print_if_null: nothing
+  - name: jsonValuePrinted
+    type: FixtureJson
+    nullable: true
+    print_if_null: nothing
+  - name: jsonJsonPrinted
+    type: FixtureJsonJsonPrinted
+    nullable: true
+    print_if_null: nothing
+  - name: jsonCodePrinted
+    type: FixtureJsonCodePrinted
+    nullable: true
+    print_if_null: nothing
+description: >-
+  Printed: {noJsonValuePrinted}, {noJsonJsonPrinted}, {noJsonCodePrinted}, {jsonValuePrinted}, {jsonJsonPrinted}, {jsonCodePrinted}.

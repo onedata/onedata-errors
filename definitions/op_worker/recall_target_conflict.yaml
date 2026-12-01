@@ -1,4 +1,7 @@
 id: recallTargetConflict
+class: FAILED_PRECONDITION
 description: >-
-  Conflict: recall target cannot be within a directory that is being recalled.
-http_code: 400
+  The recall target cannot be inside a directory that is being recalled.
+hint: >-
+  Choose a target outside the directory being recalled, or retry after that recall
+  finishes.

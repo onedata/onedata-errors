@@ -1,8 +1,7 @@
 id: inviteTokenTargetIdInvalid
+class: NOT_FOUND
 args:
   - name: id
     type: Binary
 description: >-
-  The target ID "{id}" is invalid for this type of invite token.
-http_code: 400
-errno: EINVAL
+  The target "{id}" of the invite token does not exist.

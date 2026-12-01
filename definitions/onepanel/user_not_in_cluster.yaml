@@ -1,4 +1,4 @@
 id: userNotInCluster
+class: PERMISSION_DENIED
 description: >-
-  Authenticated user is not a member of this cluster.
-http_code: 403
+  The authenticated user is not a member of this cluster.

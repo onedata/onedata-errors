@@ -1,8 +1,7 @@
 id: tokenCaveatUnknown
+class: INVALID_ARGUMENT
 args:
   - name: caveat
     type: Binary
 description: >-
-  Unknown caveat: "{caveat}".
-http_code: 400
-errno: EINVAL
+  The token has an unrecognized caveat "{caveat}".

@@ -1,5 +1,7 @@
 id: temporaryFailure
+frozen: true
+class: UNAVAILABLE
 description: >-
-  The server has encountered a temporary failure, please try again later.
-http_code: 503
-errno: EAGAIN
+  The server encountered a temporary failure.
+hint: >-
+  Retry the request later.

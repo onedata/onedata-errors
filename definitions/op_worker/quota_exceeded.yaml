@@ -1,5 +1,11 @@
 id: quotaExceeded
+class: RESOURCE_EXHAUSTED
 description: >-
   Space's storage quota has been exceeded.
-http_code: 400
-errno: ENOSPC
+hint: >-
+  Free up storage in the space, or ask for a larger support of the space.
+http_code: 507
+reason: >-
+  A download first replicates the file's data to this Oneprovider. When the space's
+  support is full, the replication fails with ENOSPC. This error reports that ENOSPC.
+  Mapped to 507, like ENOSPC.

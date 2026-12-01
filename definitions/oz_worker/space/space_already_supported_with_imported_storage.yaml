@@ -1,10 +1,10 @@
 id: spaceAlreadySupportedWithImportedStorage
+class: FAILED_PRECONDITION
 args:
   - name: spaceId
     type: Binary
   - name: storageId
     type: Binary
 description: >-
-  Space "{spaceId}" is already supported with an imported storage backend ("{storageId}").
-  A space can be supported by no more than one imported storage backend.
-http_code: 409
+  The space "{spaceId}" is already supported by the imported storage backend
+  "{storageId}", and a space can have only one imported storage backend.

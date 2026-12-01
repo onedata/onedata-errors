@@ -1,4 +1,5 @@
 id: illegalSupportStageTransition
+class: FAILED_PRECONDITION
 args:
   - name: currentProviderStage
     type: ProviderSupportStage
@@ -8,5 +9,3 @@ description: >-
   Illegal support stage transition: this operation cannot be performed while
   the storage is in stage "{currentStorageStage}" and the provider is in stage
   "{currentProviderStage}".
-http_code: 400
-errno: EINVAL

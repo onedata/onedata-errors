@@ -1,9 +1,8 @@
 id: requiresNonImportedStorage
+class: UNIMPLEMENTED
 args:
   - name: storageId
     type: Binary
 description: >-
-  Cannot apply for the storage backend "{storageId}".
-  This operation requires a non-imported storage backend.
-http_code: 400
-errno: EINVAL
+  The operation requires a non-imported storage backend, and the storage backend
+  "{storageId}" is imported.

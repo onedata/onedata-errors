@@ -6,22 +6,12 @@ __author__ = "Bartosz Walkowicz"
 __copyright__ = "Copyright (C) 2024-2026 Onedata (onedata.org)"
 __license__ = "This software is released under the MIT license cited in LICENSE.txt"
 
-import os
-from typing import Final
+from typing import Final, NamedTuple
 
-# Directory paths
+# Paths, relative to the working directory
 ERROR_DEFINITIONS_ROOT_DIR: Final[str] = "definitions"
 ERROR_DEFINITION_FILE_EXTENSION: Final[str] = ".yaml"
-TEMPLATES_DIR: Final[str] = os.path.join(os.path.dirname(__file__), "templates")
-
-# Output file paths
 OUTPUT_DIR: Final[str] = "generated/erlang"
-ERRORS_HRL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "errors.hrl")
-ERROR_ATTRS_HRL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "error_attrs.hrl")
-ERRORS_ERL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "errors.erl")
-ERRNO_HRL_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "errno.hrl")
-OD_ERROR_FILE_PATH: Final[str] = os.path.join(OUTPUT_DIR, "od_error.erl")
-ERROR_TYPES_DIR: Final[str] = os.path.join(OUTPUT_DIR, "types")
 
 # Formatting
 INDENT: Final[str] = 4 * " "
@@ -44,6 +34,32 @@ HTTP_CODE_TO_MACRO: Final[dict[int, str]] = {
     501: "?HTTP_501_NOT_IMPLEMENTED",
     503: "?HTTP_503_SERVICE_UNAVAILABLE",
     507: "?HTTP_507_INSUFFICIENT_STORAGE",
+}
+
+
+class ErrorClass(NamedTuple):
+    """The HTTP status code and the default POSIX error code of a class of errors."""
+
+    http_code: int
+    errno: str
+
+
+# Classes of errors by what the client is to do about them, named as gRPC's status
+# codes. An error of a class gets the class's HTTP status code and POSIX error code,
+# unless its definition overrides one of them with a reason.
+ERROR_CLASSES: Final[dict[str, ErrorClass]] = {
+    "INVALID_ARGUMENT": ErrorClass(400, "EINVAL"),
+    "FAILED_PRECONDITION": ErrorClass(409, "EPERM"),
+    "ABORTED": ErrorClass(409, "EAGAIN"),
+    "NOT_FOUND": ErrorClass(404, "ENOENT"),
+    "ALREADY_EXISTS": ErrorClass(409, "EEXIST"),
+    "UNAUTHENTICATED": ErrorClass(401, "EACCES"),
+    "PERMISSION_DENIED": ErrorClass(403, "EACCES"),
+    "RESOURCE_EXHAUSTED": ErrorClass(409, "ENOSPC"),
+    "UNAVAILABLE": ErrorClass(503, "EAGAIN"),
+    "UNIMPLEMENTED": ErrorClass(501, "ENOTSUP"),
+    "INTERNAL": ErrorClass(500, "EIO"),
+    "UNKNOWN": ErrorClass(500, "EIO"),
 }
 
 # POSIX error codes known to Onedata: a name for every error number of Linux, and the

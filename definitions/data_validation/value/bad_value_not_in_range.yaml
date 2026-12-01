@@ -1,4 +1,5 @@
 id: badValueNotInRange
+class: INVALID_ARGUMENT
 args:
   - name: key
     type: Binary
@@ -8,5 +9,3 @@ args:
     type: Integer
 description: >-
   Bad value: provided "{key}" must be between <{low}, {high}>.
-http_code: 400
-errno: EINVAL

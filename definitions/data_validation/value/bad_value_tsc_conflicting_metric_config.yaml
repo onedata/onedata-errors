@@ -1,4 +1,5 @@
 id: badValueTimeSeriesCollectionConflictingMetricConfig
+class: ALREADY_EXISTS
 args:
   - name: timeSeriesName
     type: Binary
@@ -11,5 +12,3 @@ args:
 description: >-
   Bad value: Provided metric config for time series "{timeSeriesName}" and metric "{metricName}":
   "{conflictingMetricConfig}" conflicts with the existing metric config: "{existingMetricConfig}".
-http_code: 400
-errno: EINVAL

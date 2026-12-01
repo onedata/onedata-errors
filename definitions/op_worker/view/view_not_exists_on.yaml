@@ -1,7 +1,9 @@
 id: viewNotExistsOn
+class: NOT_FOUND
 args:
   - name: providerId
     type: Binary
 description: >-
   Specified database view does not exist on provider "{providerId}".
-http_code: 400
+hint: >-
+  Choose a Oneprovider on which the view exists.

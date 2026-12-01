@@ -1,4 +1,6 @@
 id: atmOpenfaasNotConfigured
+class: FAILED_PRECONDITION
 description: >-
   No OpenFaaS service is configured.
-http_code: 400
+hint: >-
+  Ask the Oneprovider's administrators to configure an OpenFaaS service.

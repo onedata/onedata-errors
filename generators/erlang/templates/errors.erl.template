@@ -33,7 +33,7 @@
 -type error() ::
     od_error:error() |
     % unrecognized is a special error and as such does not have its own module
-    {{error, #od_error{{type :: od_error_unrecognized_error}}}}.
+    {error, #od_error{type :: od_error_unrecognized_error}}.
 
 -type as_json() :: json_utils:json_map().
 
@@ -75,7 +75,7 @@ to_json(?ERR_UNRECOGNIZED_ERROR(ErrorAsJson)) ->
         true ->
             ErrorAsJson;
         false ->
-            ErrorAsJson#{{<<"description">> => <<"No description (unknown error).">>}}
+            ErrorAsJson#{<<"description">> => <<"No description (unknown error).">>}
     end;
 
 to_json(Error = ?ERR(Type)) ->
@@ -98,7 +98,7 @@ to_json(OtherError) ->
     % Wildcard to catch all errors that might be returned by the application logic, but does
     % not match any error defined in this module. Inability to translate is treated as an
     % unexpected exception (an ?ERR_INTERNAL_SERVER_ERROR(ErrorRef) is returned).
-    ReturnedError = ?catch_exceptions(error({{cannot_translate_error, OtherError}})),
+    ReturnedError = ?catch_exceptions(error({cannot_translate_error, OtherError})),
     to_json(ReturnedError).
 
 
@@ -144,9 +144,10 @@ to_http_code(_) ->
     ?HTTP_500_INTERNAL_SERVER_ERROR.
 
 
--spec to_errno(error()) -> false | {{true, errno()}}.
-to_errno(?ERR_UNRECOGNIZED_ERROR(_)) -> 
-    {{true, ?EAGAIN}};
+-spec to_errno(error()) -> false | {true, errno()}.
+to_errno(?ERR_UNRECOGNIZED_ERROR(_)) ->
+    % An error that only a newer peer knows rarely passes when retried
+    {true, ?EIO};
 
 % TODO VFS-12637 - remove below cases after below errors are generated in new format
 to_errno(Error = ?ERROR_ALREADY_EXISTS) ->
@@ -166,4 +167,4 @@ to_errno(Error = ?ERR(Type)) ->
 
 to_errno(_) ->
     % The errno of the ?ERR_INTERNAL_SERVER_ERROR that to_json/1 turns the error into
-    {{true, ?EAGAIN}}.
+    {true, ?EAGAIN}.

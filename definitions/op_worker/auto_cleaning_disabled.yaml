@@ -1,4 +1,6 @@
 id: autoCleaningDisabled
+class: FAILED_PRECONDITION
 description: >-
   Auto-cleaning is disabled for this space support.
-http_code: 400
+hint: >-
+  Enable auto-cleaning for this space support in Onepanel.

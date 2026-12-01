@@ -1,8 +1,7 @@
 id: nestedArchiveDeletionForbidden
+class: FAILED_PRECONDITION
 args:
   - name: parentArchiveId
     type: Binary
 description: >-
-  This archive cannot be deleted since it is nested in another archive
-  (ID: "{parentArchiveId}").
-http_code: 400
+  Cannot delete the archive because it is nested in the archive "{parentArchiveId}".

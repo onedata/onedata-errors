@@ -1,4 +1,7 @@
 id: subdomainDelegationDisabled
+class: FAILED_PRECONDITION
 description: >-
-  This operation is not available, since subdomain delegation is disabled for this Oneprovider service.
-http_code: 400
+  Cannot perform the operation because subdomain delegation is disabled for this
+  Oneprovider service.
+hint: >-
+  Enable subdomain delegation for this Oneprovider in Onepanel.

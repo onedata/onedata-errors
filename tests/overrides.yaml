@@ -1,0 +1,8 @@
+# The errors that override the HTTP code or errno of their class, each with a reason in
+# its definition. A new override shows up here in review; test_definitions.py compares
+# this list with the definitions.
+badValueIdNotFound: {http_code: 400}
+internalServerError: {errno: EAGAIN}
+noConnectionToOnezone: {errno: ENETUNREACH}
+noConnectionToPeerOneprovider: {errno: ENETUNREACH}
+quotaExceeded: {http_code: 507}

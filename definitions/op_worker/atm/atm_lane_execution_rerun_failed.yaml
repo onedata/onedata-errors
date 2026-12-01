@@ -1,5 +1,5 @@
 id: atmLaneExecutionRerunFailed
+class: FAILED_PRECONDITION
 description: >-
-  Failed to rerun specified lane execution. Lane execution can be rerun only
-  if it is in one of the following states: "finished", "failed", "cancelled".
-http_code: 400
+  Cannot rerun the lane execution: only a lane execution in the "finished", "failed"
+  or "cancelled" state can be rerun.

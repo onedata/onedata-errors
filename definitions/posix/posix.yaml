@@ -1,9 +1,9 @@
 id: posix
 args:
   - name: errno
-    type: Atom
+    type: Errno
 description: >-
-  Operation failed with POSIX error: {errno}.
+  The operation failed with the POSIX error "{errno}".
 http_code: |
   -spec to_http_code(t()) -> od_error:http_code().
   to_http_code(?ERR_POSIX(?ENOENT)) -> ?HTTP_404_NOT_FOUND;

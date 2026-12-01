@@ -1,5 +1,6 @@
 id: unregisteredOneprovider
+class: FAILED_PRECONDITION
 description: >-
   This Oneprovider service is not registered in any Onezone service.
-http_code: 503
-errno: EAGAIN
+hint: >-
+  Register this Oneprovider in a Onezone service using Onepanel.

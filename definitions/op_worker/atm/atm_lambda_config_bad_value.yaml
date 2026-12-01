@@ -1,9 +1,9 @@
 id: atmLambdaConfigBadValue
+class: INVALID_ARGUMENT
 args:
   - name: parameterName
     type: Binary
   - name: specificError
     type: OnedataError
 description: >-
-  Bad value provided for parameter "{parameterName}" of lambda config: {specificError}
-http_code: 400
+  The lambda config parameter "{parameterName}" has an invalid value: {specificError}

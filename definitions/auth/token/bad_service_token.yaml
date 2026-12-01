@@ -1,8 +1,7 @@
 id: badServiceToken
+class: INVALID_ARGUMENT
 args:
   - name: tokenError
     type: OnedataError
 description: >-
-  Provided service token is not valid: {tokenError}
-http_code: 400
-errno: EINVAL
+  The service token is not valid: {tokenError}

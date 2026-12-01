@@ -1,0 +1,24 @@
+id: erlangHooks
+args:
+  - name: code
+    type: FixtureNoJson
+description: null
+http_code: |
+  -spec to_http_code(t()) -> od_error:http_code().
+  to_http_code(?ERR_ERLANG_HOOKS(_)) -> ?HTTP_400_BAD_REQUEST.
+x-erl-to_errno: |
+  -spec to_errno(t()) -> {true, od_error:errno()}.
+  to_errno(?ERR_ERLANG_HOOKS(_)) ->
+      {true, ?EINVAL}.
+x-erl-to_json: |
+  to_json(?ERR_ERLANG_HOOKS(ErrorCtx, Code)) ->
+      #{
+          <<"id">> => ?ERR_ERLANG_HOOKS_ID,
+          <<"ctx">> => od_error:ctx_to_json(ErrorCtx),
+          <<"description">> => <<"The fixture failed.">>,
+          <<"details">> => #{<<"code">> => fixture:to_json(Code)}
+      }.
+x-erl-from_json: |
+  from_json(ErrorJson = #{<<"id">> := ?ERR_ERLANG_HOOKS_ID, <<"details">> := #{<<"code">> := Code}}) ->
+      ErrorCtx = od_error:ctx_from_json(maps:get(<<"ctx">>, ErrorJson, #{})),
+      ?ERR_ERLANG_HOOKS(ErrorCtx, fixture:from_json(Code)).
