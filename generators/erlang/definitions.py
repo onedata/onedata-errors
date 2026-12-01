@@ -8,12 +8,87 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 
 import os
 import re
-from typing import Any, NamedTuple, cast
+from dataclasses import dataclass
+from typing import Any, Final, NamedTuple, cast
 
 import yaml
 
-from .arg_types import ArgType, get_arg_type
 from .constants import ERRNOS, ERROR_CLASSES, ERROR_DEFINITION_FILE_EXTENSION, HTTP_CODE_TO_MACRO
+
+# The keys that a definition and its parts may have: a misspelt key would otherwise be
+# dropped without a word
+DEFINITION_KEYS: Final = frozenset(
+    {
+        "id",
+        "class",
+        "description",
+        "hint",
+        "args",
+        "http_code",
+        "errno",
+        "reason",
+        "frozen",
+        "deprecated",
+        "x-erl-to_json",
+        "x-erl-from_json",
+        "x-erl-to_errno",
+        "x-erl-headers",
+    }
+)
+ARG_KEYS: Final = frozenset({"name", "type", "nullable", "print_if_null"})
+
+# an argument's name is a key of the JSON's details, and a variable of a generator's code;
+# an error's id, which goes into Erlang and JSON as it is, keeps to the same pattern
+ARG_NAME_RE: Final = re.compile(r"[a-z][A-Za-z0-9]*")
+HEADERS_KEYS: Final = frozenset({"include", "macros"})
+MACRO_KEYS: Final = frozenset({"alias", "ref", "fmt_control_sequence"})
+
+# The types that a definition names, in the format, whichever generator reads it; each
+# generator gives them its own code (the Erlang one in arg_types.ARG_TYPES)
+NAMED_TYPES: Final = frozenset(
+    {
+        "AaiService",
+        "AaiSubject",
+        "AtmDataType",
+        "AtmStoreType",
+        "AtmTaskArgumentValueBuilderType",
+        "Atom",
+        "Binary",
+        "DnsServer",
+        "Errno",
+        "GriEntityType",
+        "Integer",
+        "InviteTokenType",
+        "Json",
+        "MetricConfig",
+        "OnedataError",
+        "ProviderSupportStage",
+        "StorageSupportStage",
+        "TokenType",
+        "TscLayout",
+        "UnverifiedCaveat",
+    }
+)
+# The types that take a parameter, as the one key of a map: {List: <type>}, {Enum: [values]}
+LIST: Final = "List"
+ENUM: Final = "Enum"
+# an enum's value is a JSON string, and a name in a generator's code
+ENUM_VALUE_RE: Final = re.compile(r"[a-z][a-z0-9_]*")
+
+
+@dataclass(frozen=True)
+class TypeRef:
+    """An argument's type as a definition names it: a named type, a list, or an enum.
+
+    Attributes:
+        name: One of the named types, or `List` or `Enum`.
+        element: The type of a list's elements.
+        values: An enum's values, in the definition's order.
+    """
+
+    name: str
+    element: TypeRef | None = None
+    values: tuple[str, ...] = ()
 
 
 class ErrorArg(NamedTuple):
@@ -22,13 +97,13 @@ class ErrorArg(NamedTuple):
 
     Attributes:
         name: The key in the details, and the name the description refers to it by
-        type: How the value is encoded, decoded and printed
+        type: The type of the value, as the definition names it
         nullable: Whether the value may be `undefined`, null in JSON
         print_if_null: What the description prints for `undefined` (default: null)
     """
 
     name: str
-    type: ArgType
+    type: TypeRef
     nullable: bool = False
     print_if_null: str | None = None
 
@@ -82,6 +157,7 @@ class OdError(NamedTuple):
         from_json_impl: Custom from_json implementation (if provided)
         errno: Optional POSIX errno (if provided)
         to_errno_impl: Custom to_errno implementation (if provided)
+        path: The file the definition was loaded from, for the generators' refusals
         error_class: Class of the error, which gives http_code and errno (if provided)
         hint: What the client can do about the error, sent next to the description
         frozen: Whether the id and the details keys are frozen for older services
@@ -90,7 +166,7 @@ class OdError(NamedTuple):
     name: str
     type: str
     id: str
-    description: str
+    description: str | None
     http_code: str | int
     args: list[ErrorArg]
     ctx: OdErrorCtx
@@ -98,6 +174,7 @@ class OdError(NamedTuple):
     from_json_impl: str | None
     errno: str | None
     to_errno_impl: str | None
+    path: str
     error_class: str | None = None
     hint: str | None = None
     frozen: bool = False
@@ -150,6 +227,9 @@ def load_definitions(root_dir: str) -> list[OdErrorGroup]:
         for parent_dir_path, _, file_names in os.walk(root_dir)
         if file_names
     ]
+    # os.walk yields nothing for a missing directory, and the headers need an error
+    if not any(group.errors for group in error_groups):
+        raise ValueError(f"No error definitions in {root_dir}")
     return sorted(error_groups, key=lambda x: x.name)
 
 
@@ -173,11 +253,18 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
 
     yaml_data = _read_yaml_file(yaml_definition_path)
     error_name = _extract_error_name(yaml_definition_path)
+    _check_structure(yaml_data, yaml_definition_path)
     _check_erlang_hooks(yaml_data, yaml_definition_path)
     try:
         args = [_load_arg(arg) for arg in yaml_data.get("args", [])]
+        names = [arg.name for arg in args]
+        repeated = sorted({name for name in names if names.count(name) > 1})
+        if repeated:
+            # the names are the keys of the JSON's details
+            raise ValueError(f"Argument '{repeated[0]}' is given twice")
+        ctx = _load_error_ctx(yaml_data)
     except ValueError as e:
-        # the argument alone doesn't say which definition it is in
+        # an argument or a macro alone doesn't say which definition it is in
         raise ValueError(f"{e} in {yaml_definition_path}") from e
 
     error_class = yaml_data.get("class")
@@ -195,26 +282,64 @@ def _load_error_definition(yaml_definition_path: str) -> OdError | None:
         return None
 
     http_code, errno = _resolve_http_code_and_errno(yaml_data, yaml_definition_path)
-    # only the generated to_json/1 prints the description
-    if "x-erl-to_json" not in yaml_data:
-        _check_printed_nullable_args(args, yaml_data.get("description"), yaml_definition_path)
+    description = _load_description(yaml_data, args, ctx, yaml_definition_path)
 
     return OdError(
         name=error_name,
         type=f"od_error_{error_name}",
         id=yaml_data["id"],
-        description=yaml_data["description"],
+        description=description,
         http_code=http_code,
         args=args,
-        ctx=_load_error_ctx(yaml_data),
+        ctx=ctx,
         to_json_impl=yaml_data.get("x-erl-to_json"),
         from_json_impl=yaml_data.get("x-erl-from_json"),
         errno=errno,
         to_errno_impl=yaml_data.get("x-erl-to_errno"),
+        path=yaml_definition_path,
         error_class=error_class,
         hint=_load_hint(yaml_data, yaml_definition_path),
         frozen=_load_frozen(yaml_data, yaml_definition_path),
     )
+
+
+def _check_structure(yaml_data: Any, path: str) -> None:
+    # a missing or a misspelt key would otherwise end in a bare KeyError, or be dropped
+    if not isinstance(yaml_data, dict):
+        raise ValueError(f"{path} holds no map of keys")
+    _check_keys(yaml_data, DEFINITION_KEYS, f"in {path}")
+    for key in ("id", "description"):
+        if key not in yaml_data:
+            raise ValueError(f"{path} has no '{key}'")
+    if not isinstance(yaml_data["id"], str) or not yaml_data["id"]:
+        raise ValueError(f"'id' in {path} must be text")
+    # the id goes into Erlang and JSON as it is, and clients match it as a key
+    if not ARG_NAME_RE.fullmatch(yaml_data["id"]):
+        raise ValueError(
+            f"'id' {yaml_data['id']!r} in {path} isn't camelCase: "
+            "a lowercase letter, then letters and digits"
+        )
+    if not isinstance(yaml_data.get("args", []), list):
+        raise ValueError(f"'args' in {path} must be a list")
+    # a value of another kind would end in a TypeError without the file, or pass unchecked
+    for key in ("class", "errno", "hint", "reason"):
+        if yaml_data.get(key) is not None and not isinstance(yaml_data[key], str):
+            raise ValueError(f"'{key}' in {path} must be text")
+    http_code = yaml_data.get("http_code")
+    if http_code is not None and (
+        isinstance(http_code, bool) or not isinstance(http_code, (int, str))
+    ):
+        raise ValueError(f"'http_code' in {path} must be an integer, or Erlang code as text")
+    if not isinstance(yaml_data.get("deprecated", False), bool):
+        raise ValueError(f"'deprecated' in {path} must be true or false")
+
+
+def _check_keys(data: dict[str, Any], allowed: frozenset[str], where: str) -> None:
+    # YAML reads a key such as 1 or yes as a number or a boolean, which doesn't sort with text
+    unknown = sorted(set(data) - allowed, key=str)
+    if unknown:
+        known = ", ".join(sorted(allowed))
+        raise ValueError(f"Unknown key '{unknown[0]}' {where}. Known keys: {known}")
 
 
 def _check_erlang_hooks(yaml_data: dict[str, Any], path: str) -> None:
@@ -223,22 +348,72 @@ def _check_erlang_hooks(yaml_data: dict[str, Any], path: str) -> None:
     for key in ("x-erl-to_json", "x-erl-from_json", "x-erl-to_errno"):
         if key in yaml_data and not (isinstance(yaml_data[key], str) and yaml_data[key].strip()):
             raise ValueError(f"'{key}' in {path} holds no Erlang code")
+    # an http_code as text is Erlang code, and a blank one would generate no to_http_code/1
+    http_code = yaml_data.get("http_code")
+    if isinstance(http_code, str) and not http_code.strip():
+        raise ValueError(f"'http_code' in {path} holds no Erlang code")
 
 
-def _load_arg(arg_yaml: dict[str, Any]) -> ErrorArg:
+def _load_arg(arg_yaml: Any) -> ErrorArg:
+    if not isinstance(arg_yaml, dict):
+        raise ValueError("An argument is not a map of keys")
+    if "name" not in arg_yaml:
+        raise ValueError("An argument has no 'name'")
+    name = arg_yaml["name"]
+    if not isinstance(name, str) or not ARG_NAME_RE.fullmatch(name):
+        raise ValueError(
+            f"Argument name '{name}' isn't camelCase: a lowercase letter, then letters and digits"
+        )
+    _check_keys(arg_yaml, ARG_KEYS, f"in argument '{name}'")
+    if "type" not in arg_yaml:
+        raise ValueError(f"Argument '{name}' has no 'type'")
+    # read by its truth value, the text 'no' would make the argument nullable
     nullable = arg_yaml.get("nullable", False)
+    if not isinstance(nullable, bool):
+        raise ValueError(f"'nullable' of argument '{name}' must be true or false")
     print_if_null = arg_yaml.get("print_if_null")
+    if print_if_null is not None and not isinstance(print_if_null, str):
+        raise ValueError(f"'print_if_null' of argument '{name}' must be text")
     # the text is generated for a nullable argument only: without this it would be dropped
     if print_if_null is not None and not nullable:
-        raise ValueError(
-            f"Argument '{arg_yaml['name']}' sets print_if_null, which requires nullable: true"
-        )
+        raise ValueError(f"Argument '{name}' sets print_if_null, which requires nullable: true")
     return ErrorArg(
-        name=arg_yaml["name"],
-        type=get_arg_type(arg_yaml["type"]),
+        name=name,
+        type=parse_type(arg_yaml["type"]),
         nullable=nullable,
         print_if_null=print_if_null,
     )
+
+
+def parse_type(type_yaml: Any) -> TypeRef:
+    """Return the type that `type_yaml`, the value of an argument's `type`, names."""
+    if isinstance(type_yaml, str):
+        if type_yaml not in NAMED_TYPES:
+            raise ValueError(f"Unknown error argument type: {type_yaml}")
+        return TypeRef(type_yaml)
+    if not isinstance(type_yaml, dict) or len(type_yaml) != 1:
+        raise ValueError(f"A type is a name, or a map of one key, {LIST} or {ENUM}: {type_yaml!r}")
+    [(key, parameter)] = type_yaml.items()
+    if key == LIST:
+        return TypeRef(LIST, element=parse_type(parameter))
+    if key == ENUM:
+        return TypeRef(ENUM, values=_parse_enum_values(parameter))
+    raise ValueError(f"Unknown type with a parameter: {key!r}; known: {LIST}, {ENUM}")
+
+
+def _parse_enum_values(values: Any) -> tuple[str, ...]:
+    if not isinstance(values, list) or not values:
+        raise ValueError(f"{ENUM} takes a list of values: {values!r}")
+    for value in values:
+        # YAML reads a bare yes, no, on or off as a boolean
+        if not isinstance(value, str) or not ENUM_VALUE_RE.fullmatch(value):
+            raise ValueError(
+                f"{ENUM} value {value!r} isn't a lowercase letter, then lowercase letters, "
+                "digits and underscores (quote yes, no, on and off)"
+            )
+    if len(set(values)) != len(values):
+        raise ValueError(f"{ENUM} repeats a value: {values!r}")
+    return tuple(values)
 
 
 def description_placeholders(description: str) -> list[str]:
@@ -246,18 +421,25 @@ def description_placeholders(description: str) -> list[str]:
     return re.findall(r"\{(\w+)\}", description)
 
 
-def _check_printed_nullable_args(args: list[ErrorArg], description: str | None, path: str) -> None:
-    if description is None:
-        return
-    # a printed null is the atom null or print_if_null's binary: only ~ts prints both as
-    # text (~w gives the binary's bytes, ~B crashes on either)
-    printed = set(description_placeholders(description))
-    for arg in args:
-        if arg.nullable and arg.name in printed and arg.type.fmt_control_sequence != "~ts":
+def _load_description(
+    yaml_data: dict[str, Any], args: list[ErrorArg], ctx: OdErrorCtx, path: str
+) -> str | None:
+    description = yaml_data["description"]
+    if not description:
+        # only the generated to_json/1 prints the description
+        if "x-erl-to_json" in yaml_data:
+            return None
+        raise ValueError(f"{path} has no description, which only 'x-erl-to_json' makes optional")
+    if not isinstance(description, str):
+        raise ValueError(f"'description' in {path} must be text")
+    known = {arg.name for arg in args} | {macro.alias for macro in ctx.macros}
+    for placeholder in description_placeholders(description):
+        if placeholder not in known:
             raise ValueError(
-                f"Argument '{arg.name}' in {path} is nullable and printed in the description, "
-                f"which requires a type printed with ~ts, not {arg.type.fmt_control_sequence}"
+                f"Placeholder '{{{placeholder}}}' in the description in {path} "
+                "names no argument or macro"
             )
+    return description
 
 
 def _resolve_http_code_and_errno(
@@ -342,13 +524,31 @@ def _load_error_ctx(yaml_data: dict) -> OdErrorCtx:
 
     if "x-erl-headers" in yaml_data:
         headers = yaml_data["x-erl-headers"]
+        if not isinstance(headers, dict):
+            raise ValueError("'x-erl-headers' is not a map of keys")
+        _check_keys(headers, HEADERS_KEYS, "in 'x-erl-headers'")
         includes = headers.get("include", [])
-        macros = [_load_macro(macro_yaml) for macro_yaml in headers.get("macros", [])]
+        # a single file as text would give an -include line per character
+        if not isinstance(includes, list) or not all(isinstance(hrl, str) for hrl in includes):
+            raise ValueError("'include' of 'x-erl-headers' must be a list of header files")
+        macros_yaml = headers.get("macros", [])
+        if not isinstance(macros_yaml, list):
+            raise ValueError("'macros' of 'x-erl-headers' must be a list")
+        macros = [_load_macro(macro_yaml) for macro_yaml in macros_yaml]
 
     return OdErrorCtx(includes=includes, macros=macros)
 
 
-def _load_macro(macro_yaml: dict) -> MacroRef:
+def _load_macro(macro_yaml: Any) -> MacroRef:
+    if not isinstance(macro_yaml, dict):
+        raise ValueError("A macro of 'x-erl-headers' is not a map of keys")
+    for key in ("alias", "ref"):
+        if key not in macro_yaml:
+            raise ValueError(f"A macro of 'x-erl-headers' has no '{key}'")
+    for key in ("alias", "ref", "fmt_control_sequence"):
+        if key in macro_yaml and not isinstance(macro_yaml[key], str):
+            raise ValueError(f"'{key}' of a macro of 'x-erl-headers' must be text")
+    _check_keys(macro_yaml, MACRO_KEYS, f"in macro '{macro_yaml['alias']}'")
     return MacroRef(
         alias=macro_yaml["alias"],
         ref=macro_yaml["ref"],

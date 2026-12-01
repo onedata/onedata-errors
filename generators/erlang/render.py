@@ -15,6 +15,8 @@ TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 MAX_LINE_LENGTH = 80
 # the Erlang of the templates has no lowercase word alone in braces
 TEMPLATE_PLACEHOLDER_RE = re.compile(r"\{([a-z_]+)\}")
+# a macro that a template defines itself, as `-define(NAME, …)` or `-define(NAME(Args), …)`
+TEMPLATE_DEFINE_RE = re.compile(r"-define\((\w+)")
 
 
 def fill_template(name: str, **values: str) -> str:
@@ -36,12 +38,34 @@ def fill_template(name: str, **values: str) -> str:
     return substitute(template, values)
 
 
+def template_macros() -> set[str]:
+    """Return the names of the macros that the templates define themselves."""
+    macros: set[str] = set()
+    for name in sorted(os.listdir(TEMPLATES_DIR)):
+        with open(os.path.join(TEMPLATES_DIR, name), encoding="utf-8") as f:
+            macros.update(TEMPLATE_DEFINE_RE.findall(f.read()))
+    return macros
+
+
 def substitute(text: str, values: dict[str, str]) -> str:
     """Replace each `{key}` of `values` in `text`; a value put in is not searched again."""
     if not values:
         return text
     pattern = re.compile("|".join(re.escape("{" + key + "}") for key in values))
     return pattern.sub(lambda match: values[match.group(0)[1:-1]], text)
+
+
+def escape_text(text: str) -> str:
+    """Return `text` for an Erlang string or binary literal: backslashes, quotes and newlines
+    escaped, the backslashes first."""
+    return text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def binary_literal(text: str) -> str:
+    """Return the Erlang binary of `text`, encoded as UTF-8 when it goes beyond ASCII."""
+    # without /utf8, a binary literal keeps only the low byte of each character
+    encoding = "" if text.isascii() else "/utf8"
+    return f'<<"{escape_text(text)}"{encoding}>>'
 
 
 def union_type(type_name: str, alternatives: list[str]) -> str:

@@ -2,7 +2,7 @@ id: fileAccess
 class: INTERNAL
 args:
   - name: path
-    type: Path
+    type: Binary
   - name: errno
     type: Atom
 description: >-

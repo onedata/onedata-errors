@@ -2,7 +2,8 @@ id: badVersion
 class: INVALID_ARGUMENT
 args:
   - name: supportedVersions
-    type: Binaries
+    type:
+      List: Binary
     # note: those are binaries in case of cdmi but ints for graph sync
 description: >-
   The protocol version is not supported; supported versions: {supportedVersions}.

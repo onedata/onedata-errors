@@ -2,20 +2,20 @@ id: plain
 class: INVALID_ARGUMENT
 args:
   - name: noJsonNotPrinted
-    type: Binary
+    type: FixtureNoJson
   - name: noJsonValuePrinted
-    type: Binary
+    type: FixtureNoJson
   - name: noJsonJsonPrinted
-    type: FixtureJsonPrinted
+    type: FixtureNoJsonJsonPrinted
   - name: noJsonCodePrinted
-    type: Json
+    type: FixtureNoJsonCodePrinted
   - name: jsonNotPrinted
-    type: TokenType
+    type: FixtureJson
   - name: jsonValuePrinted
-    type: ProviderSupportStage
+    type: FixtureJson
   - name: jsonJsonPrinted
-    type: Atom
+    type: FixtureJsonJsonPrinted
   - name: jsonCodePrinted
-    type: TokenType
+    type: FixtureJsonCodePrinted
 description: >-
   Printed: {noJsonValuePrinted}, {noJsonJsonPrinted}, {noJsonCodePrinted}, {jsonValuePrinted}, {jsonJsonPrinted}, {jsonCodePrinted}.

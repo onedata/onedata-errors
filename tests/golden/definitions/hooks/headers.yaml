@@ -1,0 +1,14 @@
+id: headers
+class: INVALID_ARGUMENT
+x-erl-headers:
+  include:
+    - fixture.hrl
+  macros:
+    - alias: limit
+      ref: ?FIXTURE_LIMIT
+      fmt_control_sequence: '~B'
+args:
+  - name: key
+    type: FixtureNoJson
+description: >-
+  The value of "{key}" is longer than {limit} characters.

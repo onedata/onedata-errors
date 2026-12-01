@@ -49,29 +49,29 @@ to_json(?ERR_PRINT_IF_NULL(ErrorCtx, NoJsonValuePrinted, NoJsonJsonPrinted, NoJs
         undefined ->
             {null, <<"nothing">>};
         _ ->
-            NoJsonCodePrintedPrintTmp = json_utils:encode(NoJsonCodePrinted),
+            NoJsonCodePrintedPrintTmp = fixture:to_print(NoJsonCodePrinted),
             {NoJsonCodePrinted, NoJsonCodePrintedPrintTmp}
     end,
     {JsonValuePrintedJson, JsonValuePrintedPrint} = case JsonValuePrinted of
         undefined ->
             {null, <<"nothing">>};
         _ ->
-            JsonValuePrintedJsonTmp = token_type:invite_type_to_str(JsonValuePrinted),
+            JsonValuePrintedJsonTmp = fixture:to_json(JsonValuePrinted),
             {JsonValuePrintedJsonTmp, JsonValuePrinted}
     end,
     {JsonJsonPrintedJson, JsonJsonPrintedPrint} = case JsonJsonPrinted of
         undefined ->
             {null, <<"nothing">>};
         _ ->
-            JsonJsonPrintedJsonTmp = erlang:atom_to_binary(JsonJsonPrinted, utf8),
+            JsonJsonPrintedJsonTmp = fixture:to_json(JsonJsonPrinted),
             {JsonJsonPrintedJsonTmp, JsonJsonPrintedJsonTmp}
     end,
     {JsonCodePrintedJson, JsonCodePrintedPrint} = case JsonCodePrinted of
         undefined ->
             {null, <<"nothing">>};
         _ ->
-            JsonCodePrintedJsonTmp = token_type:to_json(JsonCodePrinted),
-            JsonCodePrintedPrintTmp = token_type:to_printable(JsonCodePrinted),
+            JsonCodePrintedJsonTmp = fixture:to_json(JsonCodePrinted),
+            JsonCodePrintedPrintTmp = fixture:to_print(JsonCodePrinted),
             {JsonCodePrintedJsonTmp, JsonCodePrintedPrintTmp}
     end,
 
@@ -107,19 +107,19 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_PRINT_IF_NULL_ID}) ->
         null ->
             undefined;
         JsonValuePrintedJson ->
-            token_type:invite_type_from_str(JsonValuePrintedJson)
+            fixture:from_json(JsonValuePrintedJson)
     end,
     JsonJsonPrinted = case maps:get(<<"jsonJsonPrinted">>, DetailsJson, null) of
         null ->
             undefined;
         JsonJsonPrintedJson ->
-            erlang:binary_to_existing_atom(JsonJsonPrintedJson, utf8)
+            fixture:from_json(JsonJsonPrintedJson)
     end,
     JsonCodePrinted = case maps:get(<<"jsonCodePrinted">>, DetailsJson, null) of
         null ->
             undefined;
         JsonCodePrintedJson ->
-            token_type:from_json(JsonCodePrintedJson)
+            fixture:from_json(JsonCodePrintedJson)
     end,
 
     ?ERR_PRINT_IF_NULL(ErrorCtx, NoJsonValuePrinted, NoJsonJsonPrinted, NoJsonCodePrinted, JsonValuePrinted, JsonJsonPrinted, JsonCodePrinted).

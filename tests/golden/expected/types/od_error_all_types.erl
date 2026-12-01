@@ -32,29 +32,23 @@
 
 
 -spec to_json(t()) -> json_utils:json_map().
-to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat)) ->
+to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat)) ->
     AaiServiceJson = aai:service_to_json(AaiService),
     AaiServicePrint = aai:service_to_printable(AaiService),
     AaiSubjectJson = aai:subject_to_json(AaiSubject),
     AaiSubjectPrint = aai:subject_to_printable(AaiSubject),
     AtmDataTypeJson = atm_data_type:type_to_json(AtmDataType),
-    AtmDataTypesJson = lists:map(fun atm_data_type:type_to_json/1, AtmDataTypes),
-    AtmDataTypesPrint = od_error:format_csv(AtmDataTypesJson),
-    AtmStoreTypesJson = lists:map(fun automation:store_type_to_json/1, AtmStoreTypes),
-    AtmStoreTypesPrint = od_error:format_csv(AtmStoreTypesJson),
+    AtmStoreTypeJson = automation:store_type_to_json(AtmStoreType),
     AtmTaskArgumentValueBuilderTypeJson = atm_task_argument_value_builder:type_to_json(AtmTaskArgumentValueBuilderType),
-    AtmTaskArgumentValueBuilderTypesJson = lists:map(fun atm_task_argument_value_builder:type_to_json/1, AtmTaskArgumentValueBuilderTypes),
-    AtmTaskArgumentValueBuilderTypesPrint = od_error:format_csv(AtmTaskArgumentValueBuilderTypesJson),
-    AtmWorkflowSchemaIdsPrint = od_error:format_csv(AtmWorkflowSchemaIds),
     AtomJson = erlang:atom_to_binary(Atom, utf8),
-    BinariesPrint = od_error:format_csv(Binaries),
-    DnsServersJson = lists:map(fun
-        (default) ->
-            <<"system defaults">>;
-        (Ip) ->
-            element(2, {ok, _} = ip_utils:to_binary(Ip))
-    end, DnsServers),
-    DnsServersPrint = od_error:format_csv(DnsServersJson),
+    DnsServerJson = case DnsServer of
+        default -> <<"system defaults">>;
+        _ -> element(2, {ok, _} = ip_utils:to_binary(DnsServer))
+    end,
+    ErrnoJson = case errors:is_posix_code(Errno) of
+        true -> erlang:atom_to_binary(Errno, utf8);
+        false -> error({not_a_posix_code, Errno})
+    end,
     GriEntityTypeJson = gri:serialize_type(GriEntityType),
     InviteTokenTypeJson = token_type:invite_type_to_str(InviteTokenType),
     JsonPrint = json_utils:encode(Json),
@@ -62,7 +56,6 @@ to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmDataTyp
     MetricConfigPrint = metric_config:to_binary(MetricConfig),
     OnedataErrorJson = errors:to_json(OnedataError),
     OnedataErrorPrint = maps:get(<<"description">>, OnedataErrorJson),
-    PathJson = str_utils:to_binary(filename:flatten(Path)),
     ProviderSupportStageJson = support_stage:serialize(provider, ProviderSupportStage),
     StorageSupportStageJson = support_stage:serialize(storage, StorageSupportStage),
     TokenTypeJson = token_type:to_json(TokenType),
@@ -80,22 +73,18 @@ to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmDataTyp
             <<"aaiService">> => AaiServiceJson,
             <<"aaiSubject">> => AaiSubjectJson,
             <<"atmDataType">> => AtmDataTypeJson,
-            <<"atmDataTypes">> => AtmDataTypesJson,
-            <<"atmStoreTypes">> => AtmStoreTypesJson,
+            <<"atmStoreType">> => AtmStoreTypeJson,
             <<"atmTaskArgumentValueBuilderType">> => AtmTaskArgumentValueBuilderTypeJson,
-            <<"atmTaskArgumentValueBuilderTypes">> => AtmTaskArgumentValueBuilderTypesJson,
-            <<"atmWorkflowSchemaIds">> => AtmWorkflowSchemaIds,
             <<"atom">> => AtomJson,
-            <<"binaries">> => Binaries,
             <<"binary">> => Binary,
-            <<"dnsServers">> => DnsServersJson,
+            <<"dnsServer">> => DnsServerJson,
+            <<"errno">> => ErrnoJson,
             <<"griEntityType">> => GriEntityTypeJson,
             <<"integer">> => Integer,
             <<"inviteTokenType">> => InviteTokenTypeJson,
             <<"json">> => Json,
             <<"metricConfig">> => MetricConfigJson,
             <<"onedataError">> => OnedataErrorJson,
-            <<"path">> => PathJson,
             <<"providerSupportStage">> => ProviderSupportStageJson,
             <<"storageSupportStage">> => StorageSupportStageJson,
             <<"tokenType">> => TokenTypeJson,
@@ -103,8 +92,8 @@ to_json(?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmDataTyp
             <<"unverifiedCaveat">> => UnverifiedCaveatJson
         },
         <<"description">> => od_error:format_description(
-            "Every type: ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~B, ~ts, ~ts, ~ts, ~ts, ~ts, ~w, ~w, ~ts, ~ts, ~ts.",
-            [AaiServicePrint, AaiSubjectPrint, AtmDataTypeJson, AtmDataTypesPrint, AtmStoreTypesPrint, AtmTaskArgumentValueBuilderTypeJson, AtmTaskArgumentValueBuilderTypesPrint, AtmWorkflowSchemaIdsPrint, AtomJson, BinariesPrint, Binary, DnsServersPrint, GriEntityTypeJson, Integer, InviteTokenType, JsonPrint, MetricConfigPrint, OnedataErrorPrint, PathJson, ProviderSupportStage, StorageSupportStage, TokenTypePrint, TscLayoutPrint, UnverifiedCaveatPrint]
+            "Every type: ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~ts, ~B, ~ts, ~ts, ~ts, ~ts, ~w, ~w, ~ts, ~ts, ~ts.",
+            [AaiServicePrint, AaiSubjectPrint, AtmDataTypeJson, AtmStoreTypeJson, AtmTaskArgumentValueBuilderTypeJson, AtomJson, Binary, DnsServerJson, ErrnoJson, GriEntityTypeJson, Integer, InviteTokenType, JsonPrint, MetricConfigPrint, OnedataErrorPrint, ProviderSupportStage, StorageSupportStage, TokenTypePrint, TscLayoutPrint, UnverifiedCaveatPrint]
         )
     }.
 
@@ -122,26 +111,22 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_ALL_TYPES_ID}) ->
     AaiSubject = aai:subject_from_json(AaiSubjectJson),
     AtmDataTypeJson = maps:get(<<"atmDataType">>, DetailsJson),
     AtmDataType = atm_data_type:type_from_json(AtmDataTypeJson),
-    AtmDataTypesJson = maps:get(<<"atmDataTypes">>, DetailsJson),
-    AtmDataTypes = lists:map(fun atm_data_type:type_from_json/1, AtmDataTypesJson),
-    AtmStoreTypesJson = maps:get(<<"atmStoreTypes">>, DetailsJson),
-    AtmStoreTypes = lists:map(fun automation:store_type_from_json/1, AtmStoreTypesJson),
+    AtmStoreTypeJson = maps:get(<<"atmStoreType">>, DetailsJson),
+    AtmStoreType = automation:store_type_from_json(AtmStoreTypeJson),
     AtmTaskArgumentValueBuilderTypeJson = maps:get(<<"atmTaskArgumentValueBuilderType">>, DetailsJson),
     AtmTaskArgumentValueBuilderType = atm_task_argument_value_builder:type_from_json(AtmTaskArgumentValueBuilderTypeJson),
-    AtmTaskArgumentValueBuilderTypesJson = maps:get(<<"atmTaskArgumentValueBuilderTypes">>, DetailsJson),
-    AtmTaskArgumentValueBuilderTypes = lists:map(fun atm_task_argument_value_builder:type_from_json/1, AtmTaskArgumentValueBuilderTypesJson),
-    AtmWorkflowSchemaIds = maps:get(<<"atmWorkflowSchemaIds">>, DetailsJson),
     AtomJson = maps:get(<<"atom">>, DetailsJson),
     Atom = erlang:binary_to_existing_atom(AtomJson, utf8),
-    Binaries = maps:get(<<"binaries">>, DetailsJson),
     Binary = maps:get(<<"binary">>, DetailsJson),
-    DnsServersJson = maps:get(<<"dnsServers">>, DetailsJson),
-    DnsServers = lists:map(fun
-        (<<"system defaults">>) ->
-            default;
-        (Ip) ->
-            element(2, {ok, _} = ip_utils:to_ip4_address(Ip))
-    end, DnsServersJson),
+    DnsServerJson = maps:get(<<"dnsServer">>, DetailsJson),
+    DnsServer = case DnsServerJson of
+        <<"system defaults">> -> default;
+        _ -> element(2, {ok, _} = ip_utils:to_ip4_address(DnsServerJson))
+    end,
+    ErrnoJson = maps:get(<<"errno">>, DetailsJson),
+    Errno = case errors:is_posix_code(erlang:binary_to_existing_atom(ErrnoJson, utf8)) of
+        true -> erlang:binary_to_existing_atom(ErrnoJson, utf8)
+    end,
     GriEntityTypeJson = maps:get(<<"griEntityType">>, DetailsJson),
     GriEntityType = gri:deserialize_type(GriEntityTypeJson),
     Integer = maps:get(<<"integer">>, DetailsJson),
@@ -152,7 +137,6 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_ALL_TYPES_ID}) ->
     MetricConfig = jsonable_record:from_json(MetricConfigJson, metric_config),
     OnedataErrorJson = maps:get(<<"onedataError">>, DetailsJson),
     OnedataError = errors:from_json(OnedataErrorJson),
-    Path = maps:get(<<"path">>, DetailsJson),
     ProviderSupportStageJson = maps:get(<<"providerSupportStage">>, DetailsJson),
     ProviderSupportStage = support_stage:deserialize(provider, ProviderSupportStageJson),
     StorageSupportStageJson = maps:get(<<"storageSupportStage">>, DetailsJson),
@@ -163,7 +147,7 @@ from_json(OdErrorJson = #{<<"id">> := ?ERR_ALL_TYPES_ID}) ->
     UnverifiedCaveatJson = maps:get(<<"unverifiedCaveat">>, DetailsJson),
     UnverifiedCaveat = caveats:from_json(UnverifiedCaveatJson),
 
-    ?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat).
+    ?ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat).
 
 
 -spec to_http_code(t()) -> ?HTTP_400_BAD_REQUEST.

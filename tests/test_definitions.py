@@ -13,13 +13,12 @@ from pathlib import Path
 import pytest
 import yaml
 
-from generators.erlang import gen_erl
+from generators.erlang import definitions, gen_erl
 from generators.erlang.constants import ERROR_CLASSES, HTTP_CODE_TO_MACRO
-from generators.erlang.definitions import OdError, load_definitions
+from generators.erlang.definitions import OdError, TypeRef, load_definitions, parse_type
 from generators.erlang.od_error import http_code_type
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
 
 
 @pytest.fixture(scope="module")
@@ -59,21 +58,6 @@ def test_http_code_type_covers_all_known_codes() -> None:
 
     assert [int(code) for code in re.findall(r"\d+", spec)] == sorted(HTTP_CODE_TO_MACRO)
     assert spec.endswith(".")
-
-
-def test_description_is_given_unless_to_json_is_custom(od_errors: list[OdError]) -> None:
-    missing = [e.name for e in od_errors if not e.description and not e.to_json_impl]
-    assert not missing
-
-
-def test_description_placeholders_refer_to_args_or_macros(od_errors: list[OdError]) -> None:
-    unresolved = {}
-    for error in od_errors:
-        known = {arg.name for arg in error.args} | {macro.alias for macro in error.ctx.macros}
-        placeholders = set(PLACEHOLDER_RE.findall(error.description or ""))
-        if placeholders - known:
-            unresolved[error.name] = placeholders - known
-    assert not unresolved
 
 
 def test_frozen_errors_keep_their_id_and_details(od_errors: list[OdError]) -> None:
@@ -169,6 +153,53 @@ def test_hint_goes_to_json_next_to_description(tmp_path: Path) -> None:
         ("class: UNAVAILABLE\nx-erl-to_json:\n", "'x-erl-to_json'.*no Erlang code"),
         ("class: UNAVAILABLE\nx-erl-from_json: ' '\n", "'x-erl-from_json'.*no Erlang code"),
         ("class: UNAVAILABLE\nx-erl-to_errno:\n", "'x-erl-to_errno'.*no Erlang code"),
+        ("http_code: ''\n", "'http_code'.*no Erlang code"),
+        ("http_code: ' '\n", "'http_code'.*no Erlang code"),
+        ("class: UNAVAILABLE\nargs: operation\n", r"'args' in .*took_too_long\.yaml"),
+        ("class: UNAVAILABLE\nhnit: Retry.\n", r"Unknown key 'hnit' in .*took_too_long\.yaml"),
+        ("class: UNAVAILABLE\nhnit: Retry.\n1: x\n", r"Unknown key '1' in .*took_too_long\.yaml"),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: operation\n    type: Binary\n    nulable: true\n",
+            r"Unknown key 'nulable' in argument 'operation'\. .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: operation\n    type: Binary\n"
+            "    nullable: 'no'\n",
+            r"'nullable' of argument 'operation' .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: operation\n    type: Binary\n"
+            "    nullable: true\n    print_if_null: 5\n",
+            r"'print_if_null' of argument 'operation' .*took_too_long\.yaml",
+        ),
+        ("class: UNAVAILABLE\nargs:\n  - Binary\n", r"not a map .*took_too_long\.yaml"),
+        ("class: UNAVAILABLE\nargs:\n  - type: Binary\n", r"no 'name' .*took_too_long\.yaml"),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: operation\n",
+            r"'operation' has no 'type' .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: key\n    type: Binary\n"
+            "  - name: key\n    type: Integer\n",
+            r"'key' is given twice in .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nargs:\n  - name: storage_id\n    type: Binary\n",
+            r"'storage_id' isn't camelCase: .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nx-erl-headers:\n  includes: []\n",
+            r"Unknown key 'includes' in 'x-erl-headers'\. .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nx-erl-headers:\n  macros:\n    - alias: names\n",
+            r"no 'ref' .*took_too_long\.yaml",
+        ),
+        (
+            "class: UNAVAILABLE\nx-erl-headers:\n  macros:\n"
+            "    - alias: names\n      ref: '?NAMES'\n      fmt: '~ts'\n",
+            r"Unknown key 'fmt' in macro 'names'\. .*took_too_long\.yaml",
+        ),
     ],
 )
 def test_invalid_definition_is_refused(definition: str, message: str, tmp_path: Path) -> None:
@@ -176,6 +207,91 @@ def test_invalid_definition_is_refused(definition: str, message: str, tmp_path: 
 
     with pytest.raises(ValueError, match=message):
         load_definitions(definitions_dir)
+
+
+@pytest.mark.parametrize(
+    ("definition", "message"),
+    [
+        ("- id: tookTooLong\n", "holds no map of keys"),
+        ("class: UNAVAILABLE\ndescription: Took too long.\n", "has no 'id'"),
+        ("id: 5\nclass: UNAVAILABLE\ndescription: Took too long.\n", "'id' in .* must be text"),
+        (
+            "id: 'took\"Long'\nclass: UNAVAILABLE\ndescription: Took too long.\n",
+            r"'id' 'took\"Long' in .*took_too_long\.yaml isn't camelCase",
+        ),
+        (
+            "id: tookZażółć\nclass: UNAVAILABLE\ndescription: Took too long.\n",
+            r"'id' 'tookZażółć' in .*took_too_long\.yaml isn't camelCase",
+        ),
+        ("id: tookTooLong\nclass: UNAVAILABLE\n", "has no 'description'"),
+        ("id: tookTooLong\nclass: UNAVAILABLE\ndescription:\n", "has no description"),
+        ("id: tookTooLong\nclass: UNAVAILABLE\ndescription: [a]\n", "must be text"),
+        (
+            "id: tookTooLong\nclass: UNAVAILABLE\ndescription: Took too long for {operation}.\n",
+            r"'\{operation\}' in the description in .*took_too_long\.yaml names no argument",
+        ),
+    ],
+)
+def test_definition_without_its_required_parts_is_refused(
+    definition: str, message: str, tmp_path: Path
+) -> None:
+    definitions_dir = tmp_path / "definitions" / "general"
+    definitions_dir.mkdir(parents=True)
+    (definitions_dir / "took_too_long.yaml").write_text(definition, encoding="utf-8")
+
+    with pytest.raises(ValueError, match=message) as refusal:
+        load_definitions(str(tmp_path / "definitions"))
+    assert "took_too_long.yaml" in str(refusal.value)
+
+
+_MACROS = "x-erl-headers:\n  macros:\n    - alias: limit\n"
+
+
+@pytest.mark.parametrize(
+    ("definition", "message"),
+    [
+        ("class: [UNAVAILABLE]\n", "'class' in .* must be text"),
+        ("class: UNAVAILABLE\nhint: 5\n", "'hint' in .* must be text"),
+        ("class: UNAVAILABLE\nhint: [Retry.]\n", "'hint' in .* must be text"),
+        ("class: UNAVAILABLE\nerrno: [EIO]\nreason: Because.\n", "'errno' in .* must be text"),
+        ("class: UNAVAILABLE\nerrno: EIO\nreason: [Because.]\n", "'reason' in .* must be text"),
+        ("class: UNAVAILABLE\nhttp_code: [500]\nreason: Because.\n", "'http_code' in .* must"),
+        ("class: UNAVAILABLE\nhttp_code: true\nreason: Because.\n", "'http_code' in .* must"),
+        ("class: UNAVAILABLE\nhttp_code: 404.0\nreason: Because.\n", "must be an integer"),
+        ("class: UNAVAILABLE\ndeprecated: 'no'\n", "'deprecated' in .* must be true or false"),
+        (
+            "class: UNAVAILABLE\nx-erl-headers:\n  include: validation.hrl\n",
+            "'include' of 'x-erl-headers' must be a list",
+        ),
+        (
+            "class: UNAVAILABLE\nx-erl-headers:\n  macros: {alias: limit}\n",
+            "'macros' of 'x-erl-headers' must be a list",
+        ),
+        (
+            "class: UNAVAILABLE\n" + _MACROS + "      ref: 5\n",
+            "'ref' of a macro of 'x-erl-headers' must be text",
+        ),
+    ],
+)
+def test_value_of_another_kind_is_refused_with_its_file(
+    definition: str, message: str, tmp_path: Path
+) -> None:
+    definitions_dir = _write_definition(tmp_path, definition + "description: Took long.\n")
+
+    with pytest.raises(ValueError, match=message) as refusal:
+        load_definitions(definitions_dir)
+    assert "took_too_long.yaml" in str(refusal.value)
+
+
+def test_description_of_definition_with_custom_to_json_may_be_null(tmp_path: Path) -> None:
+    definitions_dir = _write_definition(
+        tmp_path,
+        "class: UNAVAILABLE\ndescription:\nx-erl-to_json: |\n  to_json(_) -> #{}.\n",
+    )
+
+    [group] = load_definitions(definitions_dir)
+
+    assert group.errors[0].description is None
 
 
 def test_unknown_http_code_names_the_definition(tmp_path: Path) -> None:
@@ -199,8 +315,10 @@ def test_printed_nullable_argument_needs_a_type_printed_with_ts(
         "description: Over {limit}.\n",
     )
 
+    # a limit of the Erlang generator, which the loader of the format doesn't know
+    load_definitions(definitions_dir)
     with pytest.raises(ValueError, match=r"'limit'.*took_too_long\.yaml"):
-        load_definitions(definitions_dir)
+        gen_erl.generate(definitions_dir, "test")
 
 
 @pytest.mark.parametrize(
@@ -219,7 +337,57 @@ def test_nullable_argument_not_printed_by_generated_code_takes_any_type(
         "args:\n  - name: limit\n    type: Integer\n    nullable: true\n" + definition_end,
     )
 
-    load_definitions(definitions_dir)
+    gen_erl.generate(definitions_dir, "test")
+
+
+@pytest.mark.parametrize(
+    ("type_yaml", "type_ref"),
+    [
+        ("Binary", TypeRef("Binary")),
+        ({"List": "Binary"}, TypeRef("List", element=TypeRef("Binary"))),
+        ({"Enum": ["onezone", "oneprovider"]}, TypeRef("Enum", values=("onezone", "oneprovider"))),
+        (
+            {"List": {"Enum": ["posix", "s3"]}},
+            TypeRef("List", element=TypeRef("Enum", values=("posix", "s3"))),
+        ),
+    ],
+)
+def test_type_is_parsed(type_yaml: object, type_ref: TypeRef) -> None:
+    assert parse_type(type_yaml) == type_ref
+
+
+@pytest.mark.parametrize(
+    ("type_yaml", "message"),
+    [
+        ("NoSuchType", "Unknown error argument type: NoSuchType"),
+        ({"List": "Binary", "Enum": ["a"]}, "map of one key"),
+        (["Binary"], "map of one key"),
+        ({"Set": "Binary"}, "Unknown type with a parameter: 'Set'"),
+        ({"List": "NoSuchType"}, "NoSuchType"),
+        ({"Enum": []}, "takes a list of values"),
+        ({"Enum": "onezone"}, "takes a list of values"),
+        ({"Enum": ["onezone", "onezone"]}, "repeats a value"),
+        ({"Enum": ["Onezone"]}, "'Onezone' isn't a lowercase letter"),
+        ({"Enum": [True]}, "True isn't .*quote yes, no"),
+    ],
+)
+def test_invalid_type_is_refused(type_yaml: object, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        parse_type(type_yaml)
+
+
+def test_type_without_erlang_code_names_the_definition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(definitions, "NAMED_TYPES", definitions.NAMED_TYPES | {"NewType"})
+    definitions_dir = _write_definition(
+        tmp_path,
+        "class: UNAVAILABLE\nargs:\n  - name: limit\n    type: NewType\n"
+        "description: Over the limit.\n",
+    )
+
+    with pytest.raises(ValueError, match=r"no code for the type NewType in .*took_too_long\.yaml"):
+        gen_erl.generate(definitions_dir, "test")
 
 
 def test_generator_emits_module_per_error(od_errors: list[OdError]) -> None:
@@ -293,10 +461,106 @@ def test_tilde_in_description_is_escaped_in_format_string(tmp_path: Path) -> Non
     assert '"Took ~~5 s for ~ts."' in module
 
 
+def test_braces_around_more_than_a_word_are_printed_as_they_are(tmp_path: Path) -> None:
+    # a {word} names an argument or a macro, and the loader refuses one that names nothing;
+    # braces around more than a word are text
+    module = _generate_module(
+        tmp_path,
+        "args:\n"
+        "  - name: operation\n"
+        "    type: Binary\n"
+        "description: Took too long for {operation} in {the queue}.\n"
+        "class: UNAVAILABLE\n",
+    )
+
+    assert '"Took too long for ~ts in {the queue}."' in module
+
+
 def test_version_is_unknown_without_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PATH", str(tmp_path))
 
     assert gen_erl.read_version() == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        ("  - name: errorCtx\n    type: Binary\n", "ErrorCtx, which the generated code uses"),
+        (
+            "  - name: errorCtxJson\n    type: Binary\n",
+            "ErrorCtxJson, which the generated code uses",
+        ),
+        ("  - name: odError\n    type: Binary\n", "OdErrorJson, which the generated code uses"),
+        ("  - name: details\n    type: Binary\n", "DetailsJson, which the generated code uses"),
+        ("  - name: element\n    type: Binary\n", "Element, which the generated code uses"),
+        (
+            "  - name: key\n    type: Binary\n  - name: keyJson\n    type: Binary\n",
+            "KeyJson, which argument 'key' uses",
+        ),
+        (
+            "  - name: key\n    type: Binary\n  - name: keyPrint\n    type: Binary\n",
+            "KeyPrint, which argument 'key' uses",
+        ),
+        (
+            "  - name: key\n    type: Binary\n  - name: keyJsonTmp\n    type: Binary\n",
+            "KeyJsonTmp, which argument 'key' uses",
+        ),
+        (
+            "  - name: key\n    type: Binary\n  - name: keyPrintTmp\n    type: Binary\n",
+            "KeyPrintTmp, which argument 'key' uses",
+        ),
+    ],
+)
+def test_argument_whose_erlang_variable_clashes_is_refused(
+    args: str, message: str, tmp_path: Path
+) -> None:
+    # a limit of the Erlang generator, which the loader of the format doesn't know
+    definitions_dir = _write_definition(
+        tmp_path, f"class: UNAVAILABLE\ndescription: Took too long.\nargs:\n{args}"
+    )
+
+    load_definitions(definitions_dir)
+    with pytest.raises(ValueError, match=rf"took_too_long\.yaml gives .*{message}"):
+        gen_erl.generate(definitions_dir, "test")
+
+
+def test_error_named_after_another_ones_attribute_macro_is_refused(tmp_path: Path) -> None:
+    definitions_dir = _write_definition(tmp_path, "class: UNAVAILABLE\ndescription: Took long.\n")
+    (tmp_path / "definitions" / "general" / "took_too_long_type.yaml").write_text(
+        "id: tookTooLongType\nclass: UNAVAILABLE\ndescription: Not a type.\n", encoding="utf-8"
+    )
+
+    load_definitions(definitions_dir)
+    with pytest.raises(ValueError, match=r"took_too_long_type\.yaml gives .*of took_too_long"):
+        gen_erl.generate(definitions_dir, "test")
+
+
+@pytest.mark.parametrize(
+    ("name", "macro"),
+    [
+        ("unrecognized_error", "ERR_UNRECOGNIZED_ERROR"),
+        ("unrecognized_error_type", "ERR_UNRECOGNIZED_ERROR_TYPE"),
+    ],
+)
+def test_error_named_after_a_macro_of_the_templates_is_refused(
+    name: str, macro: str, tmp_path: Path
+) -> None:
+    definitions_dir = _write_definition(tmp_path, "class: UNAVAILABLE\ndescription: Took long.\n")
+    (tmp_path / "definitions" / "general" / f"{name}.yaml").write_text(
+        "id: unrecognizedErrorAgain\nclass: UNKNOWN\ndescription: Again.\n", encoding="utf-8"
+    )
+
+    load_definitions(definitions_dir)
+    with pytest.raises(ValueError, match=rf"{name}\.yaml gives the macro \?{macro}, which the"):
+        gen_erl.generate(definitions_dir, "test")
+
+
+@pytest.mark.parametrize("subdir", ["missing", "empty"])
+def test_directory_without_definitions_is_refused(subdir: str, tmp_path: Path) -> None:
+    (tmp_path / "empty").mkdir()
+
+    with pytest.raises(ValueError, match=f"No error definitions in .*{subdir}"):
+        gen_erl.generate(str(tmp_path / subdir), "test")
 
 
 def test_file_that_is_not_yaml_stops_the_loader(tmp_path: Path) -> None:

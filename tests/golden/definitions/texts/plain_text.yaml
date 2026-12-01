@@ -1,0 +1,4 @@
+id: plainText
+class: INVALID_ARGUMENT
+description: >-
+  A backslash \, "quotes", é and ’ in a description without placeholders.

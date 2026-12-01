@@ -1,7 +1,12 @@
 """The files generated of the fixture definitions in tests/golden, against the expected ones.
 
-`definitions/types` has an argument of every type; `definitions/variants` has, plain, nullable
-and with `print_if_null`, an argument for each way of encoding to JSON and of printing. The
+`definitions/types` has an argument of every named type; `definitions/variants` has, plain,
+nullable and with `print_if_null`, an argument for each way of encoding to JSON and of
+printing; `definitions/hooks` has the keys that only the Erlang generator reads (`x-erl-*`, an
+`http_code` in Erlang) and a quote in a printed description; `definitions/lists` and
+`definitions/enums` have the types with a parameter; `definitions/texts` has backslashes,
+quotes and characters beyond ASCII in every free text that a definition puts into Erlang (an
+`id` is camelCase, which the loader checks). The
 headers, `od_error.erl` and `errors.erl` are compared too: every service includes them.
 """
 
@@ -14,23 +19,40 @@ __license__ = "This software is released under the MIT license cited in LICENSE.
 from pathlib import Path
 
 import pytest
-import yaml
 
-from generators.erlang import gen_erl
+from generators.erlang import definitions, gen_erl
 from generators.erlang.arg_types import ARG_TYPES, ArgType
+from generators.erlang.definitions import NAMED_TYPES, load_definitions
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 EXPECTED_DIR = GOLDEN_DIR / "expected"
-ALL_TYPES_DEFINITION = GOLDEN_DIR / "definitions" / "types" / "all_types.yaml"
+ALL_TYPES_DIR = GOLDEN_DIR / "definitions" / "types"
 
-# no real type is without JSON code and prints its JSON form
-FIXTURE_JSON_PRINTED = ArgType(fmt_control_sequence="~ts", to_print="{json}")
+# A type per kind of encoding that the variants name: with or without JSON code, printed as
+# the value, as the JSON form or by code; so that a change to a real type moves no variant
+_TO_JSON = "fixture:to_json({value})"
+_FROM_JSON = "fixture:from_json({json})"
+_TO_PRINT = "fixture:to_print({value})"
+FIXTURE_TYPES = {
+    "FixtureNoJson": ArgType(fmt_control_sequence="~ts"),
+    "FixtureNoJsonJsonPrinted": ArgType(fmt_control_sequence="~ts", to_print="{json}"),
+    "FixtureNoJsonCodePrinted": ArgType(fmt_control_sequence="~ts", to_print=_TO_PRINT),
+    "FixtureJson": ArgType(fmt_control_sequence="~ts", to_json=_TO_JSON, from_json=_FROM_JSON),
+    "FixtureJsonJsonPrinted": ArgType(
+        fmt_control_sequence="~ts", to_json=_TO_JSON, from_json=_FROM_JSON, to_print="{json}"
+    ),
+    "FixtureJsonCodePrinted": ArgType(
+        fmt_control_sequence="~ts", to_json=_TO_JSON, from_json=_FROM_JSON, to_print=_TO_PRINT
+    ),
+}
 
 
 def test_generated_files_match_expected(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setitem(ARG_TYPES, "FixtureJsonPrinted", FIXTURE_JSON_PRINTED)
+    for name, arg_type in FIXTURE_TYPES.items():
+        monkeypatch.setitem(ARG_TYPES, name, arg_type)
+    monkeypatch.setattr(definitions, "NAMED_TYPES", NAMED_TYPES | set(FIXTURE_TYPES))
 
     files = gen_erl.generate(str(GOLDEN_DIR / "definitions"), "test")
 
@@ -46,9 +68,10 @@ def test_generated_files_match_expected(
 
 def test_definition_of_all_types_has_an_argument_of_each_type() -> None:
     # the code of a type left out there is in no expected module
-    definition = yaml.safe_load(ALL_TYPES_DEFINITION.read_text(encoding="utf-8"))
+    [group] = load_definitions(str(ALL_TYPES_DIR))
+    [all_types] = group.errors
 
-    assert {arg["type"] for arg in definition["args"]} == set(ARG_TYPES)
+    assert {arg.type.name for arg in all_types.args} == NAMED_TYPES
 
 
 def test_update_removes_file_no_longer_generated(tmp_path: Path) -> None:

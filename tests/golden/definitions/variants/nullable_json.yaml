@@ -2,10 +2,10 @@ id: nullableJson
 class: INVALID_ARGUMENT
 args:
   - name: jsonNotPrinted
-    type: TokenType
+    type: FixtureJson
     nullable: true
   - name: jsonJsonPrinted
-    type: Atom
+    type: FixtureJsonJsonPrinted
     nullable: true
 description: >-
   Printed: {jsonJsonPrinted}.

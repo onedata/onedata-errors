@@ -90,10 +90,47 @@
 
 
 %%--------------------------------------------------------------------
+%% enums errors
+%%--------------------------------------------------------------------
+-define(ERR_ENUMS(Plain, Reserved, Nullable, Many), ?ERR(?ERR_ENUMS_TYPE, {Plain, Reserved, Nullable, Many})).
+-define(ERR_ENUMS(ErrorCtx, Plain, Reserved, Nullable, Many), ?ERR(?ERR_ENUMS_TYPE, {Plain, Reserved, Nullable, Many}, ErrorCtx)).
+
+
+%%--------------------------------------------------------------------
+%% hooks errors
+%%--------------------------------------------------------------------
+-define(ERR_ERLANG_HOOKS(Code), ?ERR(?ERR_ERLANG_HOOKS_TYPE, {Code})).
+-define(ERR_ERLANG_HOOKS(ErrorCtx, Code), ?ERR(?ERR_ERLANG_HOOKS_TYPE, {Code}, ErrorCtx)).
+
+-define(ERR_ERLANG_HTTP_CODE(Error), ?ERR(?ERR_ERLANG_HTTP_CODE_TYPE, {Error})).
+-define(ERR_ERLANG_HTTP_CODE(ErrorCtx, Error), ?ERR(?ERR_ERLANG_HTTP_CODE_TYPE, {Error}, ErrorCtx)).
+
+-define(ERR_HEADERS(Key), ?ERR(?ERR_HEADERS_TYPE, {Key})).
+-define(ERR_HEADERS(ErrorCtx, Key), ?ERR(?ERR_HEADERS_TYPE, {Key}, ErrorCtx)).
+
+
+%%--------------------------------------------------------------------
+%% lists errors
+%%--------------------------------------------------------------------
+-define(ERR_LISTS(NoCode, CallCode, FunCode, NullableCallCode), ?ERR(?ERR_LISTS_TYPE, {NoCode, CallCode, FunCode, NullableCallCode})).
+-define(ERR_LISTS(ErrorCtx, NoCode, CallCode, FunCode, NullableCallCode), ?ERR(?ERR_LISTS_TYPE, {NoCode, CallCode, FunCode, NullableCallCode}, ErrorCtx)).
+
+
+%%--------------------------------------------------------------------
+%% texts errors
+%%--------------------------------------------------------------------
+-define(ERR_PLAIN_TEXT, ?ERR(?ERR_PLAIN_TEXT_TYPE)).
+-define(ERR_PLAIN_TEXT(ErrorCtx), ?ERR(?ERR_PLAIN_TEXT_TYPE, undefined, ErrorCtx)).
+
+-define(ERR_TEXTS(Path), ?ERR(?ERR_TEXTS_TYPE, {Path})).
+-define(ERR_TEXTS(ErrorCtx, Path), ?ERR(?ERR_TEXTS_TYPE, {Path}, ErrorCtx)).
+
+
+%%--------------------------------------------------------------------
 %% types errors
 %%--------------------------------------------------------------------
--define(ERR_ALL_TYPES(AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat), ?ERR(?ERR_ALL_TYPES_TYPE, {AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat})).
--define(ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat), ?ERR(?ERR_ALL_TYPES_TYPE, {AaiService, AaiSubject, AtmDataType, AtmDataTypes, AtmStoreTypes, AtmTaskArgumentValueBuilderType, AtmTaskArgumentValueBuilderTypes, AtmWorkflowSchemaIds, Atom, Binaries, Binary, DnsServers, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, Path, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat}, ErrorCtx)).
+-define(ERR_ALL_TYPES(AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat), ?ERR(?ERR_ALL_TYPES_TYPE, {AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat})).
+-define(ERR_ALL_TYPES(ErrorCtx, AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat), ?ERR(?ERR_ALL_TYPES_TYPE, {AaiService, AaiSubject, AtmDataType, AtmStoreType, AtmTaskArgumentValueBuilderType, Atom, Binary, DnsServer, Errno, GriEntityType, Integer, InviteTokenType, Json, MetricConfig, OnedataError, ProviderSupportStage, StorageSupportStage, TokenType, TscLayout, UnverifiedCaveat}, ErrorCtx)).
 
 
 %%--------------------------------------------------------------------

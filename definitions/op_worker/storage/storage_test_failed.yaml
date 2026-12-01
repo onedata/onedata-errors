@@ -2,30 +2,9 @@ id: storageTestFailed
 class: INVALID_ARGUMENT
 args:
   - name: operation
-    type: Atom
-x-erl-to_json: |
-  to_json(?ERR_STORAGE_TEST_FAILED(ErrorCtx, Operation)) ->
-      #{
-          <<"id">> => ?ERR_STORAGE_TEST_FAILED_ID,
-          <<"ctx">> => od_error:ctx_to_json(ErrorCtx),
-          <<"details">> => #{<<"operation">> => str_utils:to_binary(Operation)},
-          <<"description">> => od_error:format_description(
-              "Storage diagnostics failed on the \"~ts\" test. More information can be found in the logs.",
-              [Operation]
-          )
-      }.
-#- TODO VFS-12588 Replace with Enum type with concrete set of values
-x-erl-from_json: |
-  from_json(ErrorJson = #{<<"id">> := ?ERR_STORAGE_TEST_FAILED_ID, <<"details">> := #{<<"operation">> := Operation}}) when
-      Operation == <<"access">>;
-      Operation == <<"create">>;
-      Operation == <<"write">>;
-      Operation == <<"read">>;
-      Operation == <<"remove">>
-  ->
-      ErrorCtxJson = maps:get(<<"ctx">>, ErrorJson, #{}),
-      ErrorCtx = od_error:ctx_from_json(ErrorCtxJson),
-
-      ?ERR_STORAGE_TEST_FAILED(ErrorCtx, binary_to_atom(Operation, utf8)).
+    type:
+      Enum: [access, create, write, read, remove]
 description: >-
-  Storage diagnostics failed on the "{operation}" test. More information can be found in the logs.
+  The storage diagnostics failed on the "{operation}" test.
+hint: >-
+  Check the storage backend's parameters and the Oneprovider logs for the cause.

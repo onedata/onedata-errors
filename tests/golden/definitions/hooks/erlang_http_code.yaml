@@ -1,0 +1,10 @@
+id: erlangHttpCode
+args:
+  - name: error
+    type: FixtureNoJson
+description: >-
+  The fixture failed: {error}
+http_code: |
+  -spec to_http_code(t()) -> od_error:http_code().
+  to_http_code(?ERR_ERLANG_HTTP_CODE(Error)) ->
+      fixture:to_http_code(Error).
