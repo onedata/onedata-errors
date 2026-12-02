@@ -30,14 +30,17 @@ previous output as it was. `make erlang` writes the result to
 services' code uses it.
 
 The modules of `generators/erlang/` that build each file, and the path the files
-take to ctool; `errno.py` and `errors_module.py` take no definition, only the
-POSIX codes of `constants.py`. It leaves out `gen_erl.py`, which runs the loader
-and the builders and writes the files, and `render.py`, through which each
-builder fills its template in `templates/`.
+take to ctool; `errno.py` and `errors_module.py` use no definition, only the
+POSIX codes of `constants.py`. The diagram leaves out `gen_erl.py`, the entry
+point that runs the loader and the builders and writes the files, and
+`render.py`, the filler of each builder's [template](#files-and-templates) in
+`templates/`.
 
 ```mermaid
 ---
 config:
+  layout: dagre
+  look: classic
   flowchart:
     nodeSpacing: 15
     rankSpacing: 40
@@ -180,10 +183,10 @@ knows, or `List` with the `TypeRef` of its elements, or `Enum` with its values.
 A `TypeRef` names no Erlang, so that a generator for another language can read
 the types as the definitions name them. `resolve` in `arg_types.py` turns a
 `TypeRef` into an `ArgType`: a format control sequence and three Erlang
-expressions, whose rules are in [Type
-attributes](../guides/adding-an-argument-type.md#type-attributes). A named
-type is a row of `ARG_TYPES`, which a test keeps to the names of
-`NAMED_TYPES`. The other two are built:
+expressions; see [The rules of an
+expression](../guides/adding-an-argument-type.md#the-rules-of-an-expression).
+A named type is a row of `ARG_TYPES`. A test checks that `NAMED_TYPES` and
+`ARG_TYPES` have the same names. The other two are built:
 
 - **`List`** — the element's expressions, applied by `lists:map`: as
   `fun automation:store_type_to_json/1` when an expression is a single call on
@@ -281,11 +284,11 @@ so ctool keeps the files of the last generation, and the next build tries again.
 <sub>source:
 `onedata-errors/tests/test_golden.py#test_generated_files_match_expected`</sub>
 
-The golden test, which the [checks of a generator
-change](../guides/changing-the-generator.md) run, compares
-with `tests/golden/expected/` every file generated from
-`tests/golden/definitions/`: the error modules and the files that all errors
-share. The definitions are in groups, each covering a part of the generator:
+The golden test compares with `tests/golden/expected/` every file generated
+from `tests/golden/definitions/`: the error modules and the files that all
+errors share. The checks of [Changing the Erlang
+generator](../guides/changing-the-generator.md) run it. The definitions are in
+groups, each covering a part of the generator:
 
 | Group | Covers |
 |---|---|

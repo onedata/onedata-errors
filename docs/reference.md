@@ -16,14 +16,19 @@ source_modules:
   - ctool/src/auth/caveats.erl
   - ctool/src/graph_sync/gri.erl
   - ctool/src/space_support/support_stage.erl
+  - ctool/src/time/time.erl
   - ctool/src/time_series/metric_config.erl
   - ctool/src/automation/automation.erl
   - ctool/src/automation/data/atm_data_type.erl
   - ctool/src/automation/workflow_schema/atm_task_argument_value_builder.erl
   - ctool/src/utils/ip_utils.erl
+  - onepanel/src/modules/clusters.erl
+  - onepanel/src/services/modules/service_onepanel.erl
+  - onepanel/src/services/modules/service_oneprovider.erl
 source_commits:
-  onedata-errors: 9db0b43
-  ctool: 729770e6
+  onedata-errors: 84b6edf
+  ctool: ebf6aefb
+  onepanel: 3d096625a4
 ---
 
 # Error definitions
@@ -34,18 +39,23 @@ its `class` what the client has to do about it, lists the values it carries
 as `args`, and gives the text that a person reads: a `description` and,
 sometimes, a `hint`. A service builds the error's JSON from the definition,
 and a client recognizes the error by its `id`. How to add or change a
-definition is in [CONTRIBUTING](../CONTRIBUTING.md#defining-an-error).
+definition is in [CONTRIBUTING](../CONTRIBUTING.md).
 
 A definition and the error's JSON built from it, without the [errors partly
-written in Erlang](#errors-partly-written-in-erlang); the argument types and the
-keys of `ctx` are in the tables below. The dashed arrows name the keys of the
-JSON that the definition and its arguments fill; the class, and the definition's
-`http_code` and `errno` that override it, decide only the HTTP status code and
-the errno.
+written in Erlang](#errors-partly-written-in-erlang); the [argument
+types](#argument-types) and the [keys of `ctx`](#the-errors-json) are in the
+tables below. The class, and the definition's `http_code` and `errno` that
+override it, decide only the HTTP status code and the errno.
 
 ```mermaid
+---
+config:
+  layout: dagre
+  look: classic
+---
 classDiagram
     direction TB
+
     class definition {
         <<map>>
         id: string
@@ -87,7 +97,7 @@ classDiagram
     definition *-- "*" argument : args
     argument o-- "1" argument_type : type
     definition ..> error_json : id, description, hint
-    argument ..> error_json : details, printed in description
+    argument ..> error_json : details, description
     error_json *-- "0..1" ctx : ctx
 ```
 
@@ -117,11 +127,11 @@ no definition may use again; see [Stability](#stability).
 | `class` | ✓, except for the two errors whose HTTP status code depends on an argument; see [Errors partly written in Erlang](#errors-partly-written-in-erlang) | what the client has to do; it gives the error its HTTP status code and errno, unless the definition overrides them; see [Classes](#classes) | not in the JSON |
 | `args` | — | the error's [arguments](#an-argument), in order | `details`, a key per argument |
 | `description` | ✓; `null` next to `x-erl-to_json` | in English, usually one sentence: what failed and why; `{name}` stands for an argument or a macro; see [The description and the hint](#the-description-and-the-hint) | `description` |
-| `hint` | — | one sentence: what the client can do about the error | `hint` |
+| `hint` | — | what the client can do about the error, in one sentence; a second sentence may warn that the action is risky | `hint` |
 | `http_code` | — | an HTTP status code in place of the class's | not in the JSON |
 | `errno` | — | a POSIX error code in place of the class's | not in the JSON |
 | `reason` | with `http_code` or `errno` | why the error's code differs from its class's | not in the JSON |
-| `frozen` | — | `true` for an error that services match in their code; see [Stability](#stability) | not in the JSON |
+| `frozen` | — | `true` for an error that Oneproviders older than 26.0 match in their code; see [Stability](#stability) | not in the JSON |
 | `deprecated` | — | `true` for four errors of an older form: `alreadyExists`, `notFound`, `notSupported`, and `timeout`. Their JSON holds only `id` and `description`; see [Errors partly written in Erlang](#errors-partly-written-in-erlang) | not in the JSON |
 | `x-erl-…` | — | four keys that only the Erlang generator reads; see [Errors partly written in Erlang](#errors-partly-written-in-erlang) | not in the JSON |
 
@@ -215,15 +225,15 @@ and not to retry until someone changes the state is `FAILED_PRECONDITION`.
 | Class | When | HTTP | errno | The client | Such as |
 |---|---|---|---|---|---|
 | `INVALID_ARGUMENT` | a value in the request is wrong whatever the state of the system, a value too large included | 400 | `EINVAL` | fixes the request | `badValueEmail`, `tokenTooLarge` |
-| `FAILED_PRECONDITION` | the system isn't in the state that the operation needs, a resource of the wrong kind or configuration included | 409 | `EPERM` | retries after the state changes | `cannotRemoveLastOwner`, `autoCleaningDisabled` |
+| `FAILED_PRECONDITION` | the system isn't in the state that the operation needs | 409 | `EPERM` | retries after the state changes | `cannotRemoveLastOwner`, `autoCleaningDisabled` |
 | `ABORTED` | a concurrent change of state got in the way | 409 | `EAGAIN` | retries the whole operation | `atmJobBatchWithdrawn` |
 | `NOT_FOUND` | the resource doesn't exist | 404 | `ENOENT` | retries after the state changes | `notFound` |
 | `ALREADY_EXISTS` | the resource that the client creates exists | 409 | `EEXIST` | doesn't retry | `relationAlreadyExists` |
 | `UNAUTHENTICATED` | the proof of identity is missing, wrong, or expired | 401 | `EACCES` | retries with renewed credentials | `unauthorized` |
 | `PERMISSION_DENIED` | the identity is known, and it lacks the right | 403 | `EACCES` | doesn't retry | `forbidden` |
-| `RESOURCE_EXHAUSTED` | a quota or a limit is reached | 409 | `ENOSPC` | retries after the state changes | `quotaExceeded`, `limitReached` |
+| `RESOURCE_EXHAUSTED` | a quota or a limit is reached | 409 | `ENOSPC` | retries after the state changes | `limitReached`, `inviteTokenUsageLimitReached` |
 | `UNAVAILABLE` | a service or a dependency is out of reach for a while, an internal wait that timed out included | 503 | `EAGAIN` | retries the same call, with a backoff | `serviceUnavailable`, `timeout` |
-| `UNIMPLEMENTED` | the service has the operation for no resource at all | 501 | `ENOTSUP` | doesn't retry | `notImplemented` |
+| `UNIMPLEMENTED` | the service doesn't support the operation, at all or for the storage backend, the space, or the file at hand | 501 | `ENOTSUP` | doesn't retry | `notImplemented`, `notSupportedForSymlinks`, `requiresImportedStorage` |
 | `INTERNAL` | the server failed, or an invariant broke | 500 | `EIO` | doesn't retry by itself | `internalServerError`, `cannotDeleteEntity` |
 | `UNKNOWN` | the error can't be classified, such as one that only a newer service knows | 500 | `EIO` | doesn't retry by itself | an `id` that the service doesn't know |
 
@@ -238,13 +248,12 @@ on a Oneclient mount has the errno. Where the table differs from gRPC:
 - **`FAILED_PRECONDITION` is 409, not 400.** Without the class in the JSON, its
   HTTP status code tells a REST client what to change: 400 the request, 409
   the state. 409 alone doesn't mean "already exists": that takes the `id`.
-- **`RESOURCE_EXHAUSTED` is 409, not 429.** No error is about throttling.
+- **`RESOURCE_EXHAUSTED` is 409, not 429.** No error is about throttling. A
+  full storage gives 507. `quotaExceeded` overrides the class's code with 507.
+  `posix` gives 507 to `ENOSPC` and `EDQUOT`.
 - **A timeout is `UNAVAILABLE`.** The waits that time out are the service's
   own, not a deadline that the caller set, so there's no `DEADLINE_EXCEEDED`.
 - **POSIX `ECANCELED` is `ABORTED`, and there's no `CANCELLED`.**
-- **`UNIMPLEMENTED` is narrower.** An operation that the resource or the
-  configuration doesn't support is `FAILED_PRECONDITION` with the errno
-  `ENOTSUP`, an [override](#a-definition) of the class's errno.
 
 An error with `http_code` or `errno` in its definition has that code in place of
 its class's, and states why in `reason`.
@@ -326,10 +335,11 @@ needs none of its own.
 A few descriptions refer to a macro of the Erlang code in place of an argument;
 see [Errors partly written in Erlang](#errors-partly-written-in-erlang).
 
-The hint is a fixed sentence, with no placeholders: what the client can do about
-the error. It's in the JSON under its own key, `hint`, next to the description.
-The GUI shows its own texts, which it finds by the `id`; for an `id` with no
-text of its own, the user sees only the error's JSON, its description included.
+The hint is fixed text, with no placeholders: what the client can do about the
+error, in one sentence, sometimes followed by a warning. It's in the JSON under
+its own key, `hint`, next to the description. The GUI shows its own texts,
+found by the `id`; for an `id` with no text of its own, the user sees only the
+error's JSON, its description included.
 
 The description, the hint, and `print_if_null` may hold any Unicode
 characters, which reach the JSON as written.
@@ -434,7 +444,11 @@ by its version:
 <sub>source: `onedata-errors/retired.yaml`,
 `onedata-errors/tests/frozen_errors.yaml`,
 `onedata-errors/tests/test_definitions.py#test_retired_ids_are_not_reused`,
-`#test_frozen_errors_keep_their_id_and_details`</sub>
+`#test_frozen_errors_keep_their_id_and_details`,
+`onepanel/src/services/modules/service_oneprovider.erl#update_version_info/1`,
+`onepanel/src/modules/clusters.erl#fetch_remote_provider_info/2`,
+`onepanel/src/services/modules/service_onepanel.erl#fetch_and_set_cookie/1`,
+`#extend_cluster/1`</sub>
 
 What a client can rely on between versions:
 
@@ -465,14 +479,17 @@ What a client can rely on between versions:
   Oneprovider reads `"space"` as another value, and when it passes
   `relationDoesNotExist` on, it throws `badGRI` instead.
 - **A `frozen` error keeps its `id` and the keys of its details for good.**
-  Services match these errors in their code, by the `id` and the keys;
-  `tests/frozen_errors.yaml` lists them.
+  Oneproviders older than 26.0 match these errors in their code, by the `id`
+  and the keys; `tests/frozen_errors.yaml` lists these errors.
 - **The HTTP status code, the errno, the description, and the hint may
   change between versions.** Each service computes them from its own copy of
   the definitions. The exception is an HTTP status code that another service
-  reads: every version of Onepanel finds out that Onezone lacks a GUI version
-  from the 400 of `badValueIdNotFound`, so that error keeps 400 although it's
-  `NOT_FOUND`.
+  reads. Every version of Onepanel finds out from the 400 of
+  `badValueIdNotFound` that Onezone lacks a GUI version. So
+  `badValueIdNotFound` keeps 400, although it's `NOT_FOUND`. Onepanel also
+  reads the 404 and the 403 of Onezone's response about a Oneprovider, and the
+  401 and the 403 that one Onepanel gets from another when a host joins a
+  cluster.
 
 ## Errors partly written in Erlang
 
@@ -508,15 +525,17 @@ HTTP status code comes from the errno:
 
 | errno | Class | HTTP |
 |---|---|---|
-| `ENOENT` | `NOT_FOUND` | 404 |
+| `ENOENT`, `ENODATA` | `NOT_FOUND` | 404 |
 | `EACCES`, `EPERM`, `EROFS` | `PERMISSION_DENIED` | 403 |
 | `EEXIST` | `ALREADY_EXISTS` | 409 |
-| `ENOTEMPTY`, `EBUSY`, `EINPROGRESS`, `ENOTSUP`, `EOPNOTSUPP`, `ENOSYS` | `FAILED_PRECONDITION` | 409 |
-| `ENOSPC`, `EDQUOT` | `RESOURCE_EXHAUSTED` | 409 |
+| `ENOTEMPTY`, `EBUSY`, `EINPROGRESS`, `ENOTDIR`, `EISDIR`, `ELOOP` | `FAILED_PRECONDITION` | 409 |
+| `EMLINK` | `RESOURCE_EXHAUSTED` | 409 |
 | `ECANCELED` | `ABORTED` | 409 |
-| `EAGAIN`, `EWOULDBLOCK`, `ETIMEDOUT`, the network codes (`ENETUNREACH`, `ENETDOWN`, `EHOSTUNREACH`, `ECONNREFUSED`, `ECONNRESET`, `ENOTCONN`, `EHOSTDOWN`, `ENONET`, `ESHUTDOWN`, `ECOMM`), `EKEYEXPIRED` | `UNAVAILABLE` | 503 |
-| `EIO`, `EREMOTEIO`, `EUCLEAN`, `EHWPOISON`, `ESTALE`, `ENOKEY`, `EKEYREVOKED`, `EKEYREJECTED`, `ENOMEDIUM`, `EMEDIUMTYPE` | `INTERNAL` | 500 |
-| any other, such as `ENODATA` or `EINVAL` | `INVALID_ARGUMENT` | 400 |
+| `ENOTSUP`, `EOPNOTSUPP`, `ENOSYS` | `UNIMPLEMENTED` | 501 |
+| `ENOSPC`, `EDQUOT` | `RESOURCE_EXHAUSTED` | 507 |
+| `EAGAIN`, `EWOULDBLOCK`, `ETIMEDOUT`, the network codes (`ENETUNREACH`, `ENETDOWN`, `EHOSTUNREACH`, `ECONNREFUSED`, `ECONNRESET`, `ENOTCONN`, `EHOSTDOWN`, `ENONET`, `ESHUTDOWN`, `ECOMM`), `EKEYEXPIRED`, the codes of a server's exhausted resources (`ENOMEM`, `EMFILE`, `ENFILE`, `ENOBUFS`), `ENXIO` | `UNAVAILABLE` | 503 |
+| `EIO`, `EREMOTEIO`, `EUCLEAN`, `EHWPOISON`, `ESTALE`, `ENOKEY`, `EKEYREVOKED`, `EKEYREJECTED`, `ENOMEDIUM`, `EMEDIUMTYPE`, `EBADF` | `INTERNAL` | 500 |
+| any other, such as `EINVAL` or `ENAMETOOLONG` | `INVALID_ARGUMENT` | 400 |
 
 The table goes from an errno to a class, the reverse of the [class
 table](#classes), and the two don't mirror each other. `EPERM`, for one, is the

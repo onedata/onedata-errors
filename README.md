@@ -55,10 +55,10 @@ The generator in `generators/erlang/` turns the definitions into code for
 ctool, the library that the Erlang services of Onedata share:
 
 1. An error is defined or changed here; see
-   [CONTRIBUTING](CONTRIBUTING.md#defining-an-error).
+   [CONTRIBUTING](CONTRIBUTING.md).
 2. ctool's build runs the generator, and its repository holds the generated
-   code. The team takes each change there; see
-   [Taking a change to ctool](docs/guides/taking-a-change-to-ctool.md).
+   code. Each change goes there by a bump; see [Taking a change to
+   ctool](docs/guides/taking-a-change-to-ctool.md).
 3. A service gets the error when it moves to that commit of ctool.
 
 To see what a definition turns into, generate the code with
@@ -80,12 +80,8 @@ in ctool. How the generator works is in
   versions.
 - [The Erlang generator](docs/internals/erlang-generator.md) — how the
   generator turns the definitions into code, and how the code reaches ctool.
-- [CONTRIBUTING](CONTRIBUTING.md) — how to add or change an error.
-- The guides — [changing the Erlang
-  generator](docs/guides/changing-the-generator.md), [adding an argument
-  type](docs/guides/adding-an-argument-type.md), [taking a change to
-  ctool](docs/guides/taking-a-change-to-ctool.md), and [adding a POSIX error
-  code](docs/guides/adding-a-posix-error-code.md).
+- [CONTRIBUTING](CONTRIBUTING.md) — how to add or change an error, and which
+  guide in `docs/guides/` covers each of the other changes.
 
 ## Compatibility
 
