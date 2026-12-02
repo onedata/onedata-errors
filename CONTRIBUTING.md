@@ -7,9 +7,10 @@ reaches the services. What each field of a definition means is in the
 | To | Read |
 |---|---|
 | add or change an error | [Defining an error](#defining-an-error), then [Changing an existing error](#changing-an-existing-error) |
-| change the Erlang generator, or add an argument type | [Changing the Erlang generator](#changing-the-erlang-generator) |
-| take a change to the services (the team) | [Taking a change to ctool](#taking-a-change-to-ctool) |
-| add a POSIX error code (the team) | [Adding a POSIX error code](#adding-a-posix-error-code) |
+| change the Erlang generator | [Changing the Erlang generator](docs/guides/changing-the-generator.md) |
+| add an argument type | [Adding an argument type](docs/guides/adding-an-argument-type.md) |
+| take a change to the services (the team) | [Taking a change to ctool](docs/guides/taking-a-change-to-ctool.md) |
+| add a POSIX error code (the team) | [Adding a POSIX error code](docs/guides/adding-a-posix-error-code.md) |
 | contribute from outside the team | [Submitting a change](#submitting-a-change) |
 
 ## Setup
@@ -42,7 +43,7 @@ working directory, which under `make` is the repository root.
 generator end to end, and, in the golden test, compare the files that it
 generates from the definitions in `tests/golden/` with the expected ones. A
 change to the generator's code also needs the checks of
-[Changing the Erlang generator](#changing-the-erlang-generator).
+[Changing the Erlang generator](docs/guides/changing-the-generator.md).
 
 ## Defining an error
 
@@ -56,7 +57,7 @@ An error is one YAML file. To add one:
 4. Run `make check`: its tests load every definition and run the generator
    on them.
 5. Commit, and [submit the change](#submitting-a-change); the team then
-   [takes it to ctool](#taking-a-change-to-ctool).
+   [takes it to ctool](docs/guides/taking-a-change-to-ctool.md).
 
 An ordinary error needs nothing more. An
 [override](#overriding-the-http-status-code-or-errno) of the class's HTTP
@@ -218,10 +219,10 @@ promises a client between versions. What that takes here:
 - **A value may be added to an `Enum` or to `ERRNOS`**, and a service whose
   definition of the argument has the `Enum` without that value reads an error
   with it as unrecognized; for `ERRNOS`, see
-  [Adding a POSIX error code](#adding-a-posix-error-code). A value is removed
-  or renamed only in a release that breaks compatibility with the older ones,
-  or with a note in the release notes on what a service of the other version
-  does with the value; see the reference's
+  [Adding a POSIX error code](docs/guides/adding-a-posix-error-code.md). A
+  value is removed or renamed only in a release that breaks compatibility with
+  the older ones, or with a note in the release notes on what a service of the
+  other version does with the value; see the reference's
   [Stability](docs/reference.md#stability).
 - **An argument's type stays as it is when a change would give the argument
   other values in the JSON.** If the change is needed, it goes to the team,
@@ -279,6 +280,10 @@ the review accepts, like any override:
   that service's older versions, such as the 400 of `badValueIdNotFound`; see
   the reference's [Stability](docs/reference.md#stability).
 
+A new HTTP status code for an override needs an entry in
+`HTTP_CODE_TO_MACRO` in `generators/erlang/constants.py`, and its macro
+in `ctool/include/http/codes.hrl`.
+
 ### Erlang-specific keys
 
 An ordinary error needs none of these keys. They serve the few definitions
@@ -317,209 +322,14 @@ them.
 
 <!-- FLAG: VFS-12637 changes this: the four errors are generated like the others, and `deprecated` goes -->
 
-## Changing the Erlang generator
-
-How the generator works is in [The Erlang
-generator](docs/internals/erlang-generator.md). Run these checks on a change to
-its code before its pull request:
-
-| Check | How | Required |
-|---|---|---|
-| the tests, the golden test among them | `make check` | ✓ |
-| the builder check | `make builder-check`, or the Python 3.8 diff without Docker; see [Python 3.8](#python-38) | ✓ |
-| the tests on Python 3.8 | see [Python 3.8](#python-38) | ✓ |
-| the before-and-after diff | see [What the change does to the generated code](#what-the-change-does-to-the-generated-code) | — |
-
-### Python 3.8
-
-ctool's build runs the generator with the system `python3` of the builder
-image, without uv, and that's Python 3.8. So:
-
-- **The code stays runnable on Python 3.8.** Newer syntax that Python evaluates,
-  as in a type alias or a base class, fails on 3.8, and so do newer standard
-  library APIs. `make check` catches neither, because it runs on the Python of
-  `.venv`.
-- **Run `make builder-check` as well as `make check`.** It needs Docker to run
-  the builder image (`BUILDER_IMAGE` in the Makefile), runs the generator there,
-  and compares the output with the output of `.venv`. Without Docker, run the
-  Python 3.8 diff instead:
-
-  ```bash
-  uv python install 3.8   # once
-  out=$(mktemp -d)
-  make erlang PYTHON=.venv/bin/python && mv generated "$out/venv"
-  uv run --no-project --python 3.8 --with 'pyyaml>=6.0' python -m generators.erlang.gen_erl
-  diff -r "$out/venv" generated && echo "Python 3.8 output matches"
-  ```
-
-  uv's Python and PyYAML aren't the image's, but the Python 3.8 diff fails, as
-  `make builder-check` does, on code that needs a newer Python.
-- **Run the tests on Python 3.8 too.** The builder check and the Python 3.8 diff
-  run only the code that generating the current definitions reaches; the tests
-  also reach the code that refuses an invalid definition:
-
-  ```bash
-  uv run --no-project --python 3.8 --with 'pyyaml>=6.0' --with pytest \
-      python -m pytest
-  ```
-
-- **A new runtime dependency goes into the builder image first.** The team
-  builds the image in `dockers-devel`. Propose the dependency in an
-  [issue](#reporting-issues) before the change that needs it.
-
-### What the change does to the generated code
-
-Two checks show what a change does to the generated code. `make check` runs the
-golden test, `tests/test_golden.py`. It generates the files from the
-definitions in `tests/golden/definitions/`, compares them with the expected
-ones in `tests/golden/expected/`, and fails on any difference. When your change
-alters the generated files on purpose, write the expected ones anew; the diff of
-`tests/golden/expected/` then shows what it alters:
-
-```bash
-uv run pytest tests/test_golden.py --update-golden
-```
-
-The before-and-after diff covers what the golden test doesn't: the files
-generated from the real definitions. It compares the whole output without your
-change and with it. For an uncommitted change:
-
-```bash
-out=$(mktemp -d)
-git stash -u                          # set your change aside
-make erlang PYTHON=.venv/bin/python && mv generated "$out/before"
-git stash pop                         # bring it back
-make erlang PYTHON=.venv/bin/python
-diff -r "$out/before" generated
-```
-
-Without an uncommitted change, `git stash -u` saves nothing, and `git stash
-pop` brings back an older stash. With your change committed, check out the
-commit that it starts from in place of `git stash -u`, and your change again
-in place of `git stash pop`; `od_error.erl` then also differs in the commit
-that it stamps.
-
-### Classes, codes, and the error's JSON
-
-- **A new class** needs an entry in `ERROR_CLASSES` in
-  `generators/erlang/constants.py`, which holds the classes of the reference's
-  [class table](docs/reference.md#classes), and a row in that table; say in the
-  pull request why no class there fits.
-- **A new HTTP status code** for an override needs an entry in
-  `HTTP_CODE_TO_MACRO` in the same file, and its macro in
-  `ctool/include/http/codes.hrl`.
-- **`ctx`** is built where the error is raised, by `od_error.erl`, which the
-  generator makes from `generators/erlang/templates/od_error.erl.template`. The
-  module and the line stay in responses, since the services' code is public, and
-  a stack trace never goes into `ctx`.
-- **A new field of the JSON** passes an older service only in `ctx`: a
-  service that passes an error on keeps the keys of `ctx` that it doesn't
-  know, and drops the top-level keys that it doesn't know; see
-  [Decoding](docs/reference.md#decoding).
-
-### Adding an argument type
-
-An argument's `type` says how the generated code encodes its value to JSON,
-decodes it from JSON, and prints it in the description. A list or an enum
-needs no type of its own: a definition writes `{List: <type>}` or
-`{Enum: [<value>, …]}`; see the
-[reference](docs/reference.md#argument-types). A named type is in two places:
-`NAMED_TYPES` in `generators/erlang/definitions.py`, the names that the
-format knows, and `ARG_TYPES` in `generators/erlang/arg_types.py`, the Erlang
-code of each. To add one:
-
-1. Add its name to `NAMED_TYPES`, and an entry to `ARG_TYPES`: the name, and
-   an `ArgType` that sets the [attributes](#type-attributes) in which the type
-   differs from the defaults. A test checks that `NAMED_TYPES` and
-   `ARG_TYPES` have the same names.
-
-   ```python
-   "MyType": ArgType(
-       fmt_control_sequence="~ts",
-       to_json="my_module:to_json({value})",
-       from_json="my_module:from_json({json})",
-   ),
-   ```
-
-   The functions that its expressions call, such as `my_module:to_json/1`,
-   live in ctool, where the generated code runs.
-2. Add an argument of the type to
-   `tests/golden/definitions/types/all_types.yaml`, with its placeholder in
-   the description, and write the expected files anew:
-   `uv run pytest tests/test_golden.py --update-golden`. The diff of
-   `tests/golden/expected/types/od_error_all_types.erl` shows the code that
-   the type generates; `errors.hrl` changes with it. A test checks that
-   `all_types.yaml` has an argument of every named type.
-3. Add the type to the reference's table of
-   [argument types](docs/reference.md#argument-types), with its JSON form.
-   When its `fmt_control_sequence` isn't `~ts`, add it also to the types
-   printed as a number or a term in the [rules](docs/reference.md#a-definition)
-   that the generator checks; when [a list can hold it](#lists-of-the-type),
-   add it to the types of `List` in the table.
-4. Run the checks of [Changing the Erlang
-   generator](#changing-the-erlang-generator).
-5. Commit, and [submit the change](#submitting-a-change); the team then
-   [takes it to ctool](#taking-a-change-to-ctool).
-
-#### Type attributes
-
-An `ArgType` sets what differs from these defaults:
-
-| Attribute | Decides | Names the value by | Default |
-|---|---|---|---|
-| `fmt_control_sequence` | the Erlang format control sequence that prints what `to_print` yields, such as `~ts` for a binary | — | `~w` |
-| `to_json` | the JSON form of the value | `{value}` | `{value}`, the value as it is |
-| `from_json` | the value, from its JSON form | `{json}` | `{json}`, the JSON form as it is |
-| `to_print` | what the description prints | `{value}` or `{json}` | `{value}`, the value as it is |
-
-`TokenType` sets all four attributes.
-
-The type of a `nullable` argument that the description prints needs `~ts` as
-its `fmt_control_sequence`: the generator refuses any other there.
-
-The last three attributes are Erlang expressions, in which `{value}` stands
-for the variable that holds the value, and `{json}` for the one that holds its
-JSON form. An expression:
-
-- **Uses its placeholder and no other `{name}`** — `ArgType` refuses, when
-  it's built, an expression without its placeholder or with any other, which
-  the generator would leave in the Erlang as it is. The check counts every
-  word in braces, so a tuple of one atom takes spaces: `{ error }`.
-- **Writes Erlang braces as they are** — as in `{ok, _}`.
-- **May span several lines** — the lines after the first keep their
-  indentation relative to it.
-- **Binds no variable** — a second argument of the type in the same error
-  would bind it again in the same function, where Erlang reads the second
-  binding as a match or refuses it. Match with `_`, and use the placeholder
-  again.
-- **Generates no code when it's only its placeholder** — the module then uses
-  the variable itself, with no line of its own: `to_print="{json}"` prints the
-  JSON form as it is.
-
-`DnsServer`'s `to_json` spans several lines and binds no variable:
-
-```python
-to_json="""case {value} of
-    default -> <<"system defaults">>;
-    _ -> element(2, {ok, _} = ip_utils:to_binary({value}))
-end""",
-```
-
-#### Lists of the type
-
-A list of the type, `{List: MyType}`, needs no entry of its own: it applies the
-type's expressions to each element, and prints the elements' JSON forms,
-comma-separated. So a list takes only a type whose `fmt_control_sequence` is
-`~ts`, and whose `to_print` is `{json}`, or `{value}` with `to_json` at its
-default; the generator refuses any other.
-
 ## Docs
 
 The docs are in `docs/`: [`reference.md`](docs/reference.md) describes the
-definitions for whoever consumes the errors or generates code from them, and
-`internals/` says how the Erlang generator works. Each doc names its reader in
-the `audience` field at its top: `integrator` for the reference,
-`maintainer` for the generator's internals.
+definitions for whoever consumes the errors or generates code from them,
+`internals/` says how the Erlang generator works, and `guides/` holds the
+procedures. Each doc names its reader in the `audience` field at its top:
+`integrator` for the reference, `maintainer` for the generator's internals
+and the guides.
 
 A change to what a definition means, or to what the generator does, updates the
 doc that states it in the same pull request. A doc lists the files it describes
@@ -531,116 +341,15 @@ it only when you re-read the whole doc against the code of your change.
 grep -rl "generators/erlang/arg_types.py" docs/
 ```
 
-## Taking a change to ctool
-
-This is the team's step: a contributor from outside the team stops at the pull
-request, and the team prepares the matching bump in ctool and merges the two
-pull requests together.
-
-ctool keeps this repository as its `onedata_errors` submodule, tracks the
-generated files in git, and regenerates them in its build when the
-submodule's commit differs from the one it last generated from; see
-[The way to ctool](docs/internals/erlang-generator.md#the-way-to-ctool). So a
-change to this repository reaches ctool as one commit, the bump of the
-submodule with the regenerated files:
-
-1. Take the head commit of the change's pull request, once it's pushed: the
-   merge keeps it on `develop`, as the merge commit's second parent. The build
-   compares commits, so it doesn't regenerate from an uncommitted change in the
-   submodule.
-2. In ctool, move the `onedata_errors` submodule to that commit, `COMMIT`,
-   and stage it:
-
-   ```bash
-   git -C onedata_errors fetch
-   git -C onedata_errors checkout COMMIT
-   git add onedata_errors
-   ```
-
-   The build first checks the submodule out at the commit that ctool records,
-   which undoes a bump that isn't staged.
-3. Build ctool with `make` in its root. The build regenerates the errors with
-   the `python3` on your `PATH`, which needs PyYAML, and copies them over the
-   tracked files.
-4. Update `ctool/test/errors_tests.erl`:
-   - For a new error, add its test case to `testcases/0`: the suite fails on
-     an error that it doesn't test.
-   - For an error whose HTTP status code or errno changes, add a row to
-     `http_code_and_errno_test_/0` with the new code and errno.
-5. Commit the bump together with the regenerated files.
-
-A service gets the change when it moves its ctool ref.
-
-## Adding a POSIX error code
-
-A code is added only when Linux adds an error number: `ERRNOS` in
-`generators/erlang/constants.py` already names every one; see the
-[reference](docs/reference.md#a-definition). `ERRNOS` is the single source of
-what the generated Erlang code knows about the codes: the macros of `errno.hrl`
-(plus the aliases of `ERRNO_ALIASES`, such as `?ENOATTR` for `?ENODATA`, as
-macros only), the type `od_error:errno()`, `errors:is_posix_code/1`, and
-`errors:posix_codes/0`. The generator also validates the `errno` field of a
-definition against it.
-
-An argument of the type `Errno`, such as `posix`'s, encodes and decodes only
-the codes that `errors:is_posix_code/1` accepts. So a service of 26.0 or newer
-whose `ERRNOS` lacks a new code reads a `posix` error with it as unrecognized;
-see the reference's [Stability](docs/reference.md#stability).
-
-Beyond this repository, a new code has to reach each place below by hand. On
-its way from a storage helper to Oneclient it passes the NIF,
-`errors:is_posix_code/1`, the enum, and helpers' translation, in this order.
-
-> [!WARNING]
-> **A Oneclient that doesn't know a value of `Status.Code` waits until its
-> timeout.** The field is `required`, so such a Oneclient drops the whole
-> message that holds the value.
-
-- [ ] `op-worker/c_src/helpers/helpers_nif.cc#error_to_atom`, which names the
-      error that a storage helper raises. It holds one name per number, the one
-      that the error definitions use: `eagain` and `enotsup`, not `ewouldblock`
-      and `eopnotsupp`. No test checks that it holds every code: a number that
-      it doesn't find reaches op-worker as an atom made of the error's message
-      text. That atom isn't a POSIX code, and op-worker answers Oneclient with
-      `EAGAIN`.
-- [ ] `ERRNOS`, which `errors:is_posix_code/1` is generated from, and the
-      code's HTTP status code in `definitions/posix/posix.yaml`, described in
-      the reference's [table for
-      `posix`](docs/reference.md#errors-partly-written-in-erlang). The file
-      gives 400 to a code that it doesn't name, so add a clause when another
-      status fits the code better. A new code changes the expected
-      `errno.hrl`, `errors.erl`, and `od_error.erl` of the golden test: write
-      them anew with `uv run pytest tests/test_golden.py --update-golden`.
-      The change then goes to ctool, with a row for
-      the code in `posix_http_code_test_/0` in `ctool/test/errors_tests.erl`;
-      see [Taking a change to ctool](#taking-a-change-to-ctool).
-- [ ] The `Status.Code` enum in `clproto/proto/common_messages.proto`. An
-      eunit test of op-worker compares the enum with `errors:posix_codes/0`.
-- [ ] `helpers/src/messages/status.cc#GetTranslation`, which maps a value of
-      the enum to a `std::errc` on the client's side. A unit test of helpers
-      checks that every value of the enum has a translation.
-- [ ] The pins that carry the enum and the translation: helpers' `clproto`
-      submodule, op-worker's `clproto` and `helpers` in `rebar.config` and
-      `rebar.lock`, and Oneclient's `helpers` submodule.
-
-Other components translate the codes for their users, and none of them needs
-every code:
-
-| Component | Where it translates the codes | For a code that it lacks |
-|---|---|---|
-| OneS3 | `oneclient/s3/s3Exception.cc#S3Exception::raiseFromSystemError` | answers `InternalServerError` |
-| OnedataRESTFS | `onedatarestfs/fs/onedatarestfs/errors.py#POSIX_TO_PYFS_ERROR_MAP`, read only for a `posix` error with HTTP 400 | gives `FSError` |
-| the GUI | `onedata-gui-common/app/locales/en/onedata-gui-common/errors/backend-errors.js` | shows no text |
-
 ## Submitting a change
 
 1. Fork the repository and create a branch from `develop`.
 2. Make your change, and run `make format` and `make check`; for a change
    to the generator's code, the checks of
-   [Changing the Erlang generator](#changing-the-erlang-generator).
+   [Changing the Erlang generator](docs/guides/changing-the-generator.md).
 3. Open a pull request against `develop`. The team prepares the matching bump in
    ctool and merges it together with your pull request; see
-   [Taking a change to ctool](#taking-a-change-to-ctool).
+   [Taking a change to ctool](docs/guides/taking-a-change-to-ctool.md).
 
 ## Reporting issues
 

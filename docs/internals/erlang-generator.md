@@ -180,10 +180,10 @@ knows, or `List` with the `TypeRef` of its elements, or `Enum` with its values.
 A `TypeRef` names no Erlang, so that a generator for another language can read
 the types as the definitions name them. `resolve` in `arg_types.py` turns a
 `TypeRef` into an `ArgType`: a format control sequence and three Erlang
-expressions, whose rules are in CONTRIBUTING's [Type
-attributes](../../CONTRIBUTING.md#type-attributes). A named type is a row of
-`ARG_TYPES`, which a test keeps to the names of `NAMED_TYPES`. The other two
-are built:
+expressions, whose rules are in [Type
+attributes](../guides/adding-an-argument-type.md#type-attributes). A named
+type is a row of `ARG_TYPES`, which a test keeps to the names of
+`NAMED_TYPES`. The other two are built:
 
 - **`List`** — the element's expressions, applied by `lists:map`: as
   `fun automation:store_type_to_json/1` when an expression is a single call on
@@ -281,8 +281,8 @@ so ctool keeps the files of the last generation, and the next build tries again.
 <sub>source:
 `onedata-errors/tests/test_golden.py#test_generated_files_match_expected`</sub>
 
-The golden test, which the [checks in
-CONTRIBUTING](../../CONTRIBUTING.md#changing-the-erlang-generator) run, compares
+The golden test, which the [checks of a generator
+change](../guides/changing-the-generator.md) run, compares
 with `tests/golden/expected/` every file generated from
 `tests/golden/definitions/`: the error modules and the files that all errors
 share. The definitions are in groups, each covering a part of the generator:

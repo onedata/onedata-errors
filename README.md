@@ -58,7 +58,7 @@ ctool, the library that the Erlang services of Onedata share:
    [CONTRIBUTING](CONTRIBUTING.md#defining-an-error).
 2. ctool's build runs the generator, and its repository holds the generated
    code. The team takes each change there; see
-   [Taking a change to ctool](CONTRIBUTING.md#taking-a-change-to-ctool).
+   [Taking a change to ctool](docs/guides/taking-a-change-to-ctool.md).
 3. A service gets the error when it moves to that commit of ctool.
 
 To see what a definition turns into, generate the code with
@@ -80,8 +80,12 @@ in ctool. How the generator works is in
   versions.
 - [The Erlang generator](docs/internals/erlang-generator.md) — how the
   generator turns the definitions into code, and how the code reaches ctool.
-- [CONTRIBUTING](CONTRIBUTING.md) — how to add or change an error, change the
-  generator, and take a change to the services.
+- [CONTRIBUTING](CONTRIBUTING.md) — how to add or change an error.
+- The guides — [changing the Erlang
+  generator](docs/guides/changing-the-generator.md), [adding an argument
+  type](docs/guides/adding-an-argument-type.md), [taking a change to
+  ctool](docs/guides/taking-a-change-to-ctool.md), and [adding a POSIX error
+  code](docs/guides/adding-a-posix-error-code.md).
 
 ## Compatibility
 
