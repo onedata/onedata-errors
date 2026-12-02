@@ -62,10 +62,10 @@ ERROR_CLASSES: Final[dict[str, ErrorClass]] = {
     "UNKNOWN": ErrorClass(500, "EIO"),
 }
 
-# POSIX error codes known to Onedata: a name for every error number of Linux, and the
-# second names EWOULDBLOCK and ENOTSUP. The single source of the errno.hrl macros, the
-# od_error:errno() type, errors:is_posix_code/1 and errors:posix_codes/0 — adding a code
-# here is enough on the Erlang side (the clproto wire enum is maintained separately).
+# POSIX error codes known to Onedata: a name for every error number of Linux up to 133,
+# EHWPOISON, and the second names EWOULDBLOCK and ENOTSUP. The single source of the errno.hrl
+# macros, the od_error:errno() type, errors:is_posix_code/1 and errors:posix_codes/0 — adding
+# a code here is enough on the Erlang side (the clproto wire enum is maintained separately).
 ERRNOS: Final[tuple[str, ...]] = (
     "E2BIG",
     "EACCES",
