@@ -1,0 +1,7 @@
+id: badValueTokenType
+class: INVALID_ARGUMENT
+args:
+  - name: key
+    type: Binary
+description: >-
+  Bad value: provided "{key}" must be a valid token type.

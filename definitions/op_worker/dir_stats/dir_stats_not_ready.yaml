@@ -1,4 +1,6 @@
 id: dirStatsNotReady
+class: FAILED_PRECONDITION
 description: >-
   Requested directory statistics are not ready yet; calculation is in progress.
-http_code: 400
+hint: >-
+  Retry the request after the calculation finishes.

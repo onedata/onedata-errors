@@ -1,5 +1,4 @@
 id: handshakeAlreadyDone
+class: FAILED_PRECONDITION
 description: >-
-  GraphSync error: handshake has already been performed.
-http_code: 400
-errno: EPROTO
+  The Graph Sync handshake has already been performed.

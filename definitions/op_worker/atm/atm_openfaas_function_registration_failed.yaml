@@ -1,4 +1,6 @@
 id: atmOpenfaasFunctionRegistrationFailed
+class: UNAVAILABLE
 description: >-
-  Failed to register a function in OpenFaaS service.
-http_code: 400
+  Could not register a function in the OpenFaaS service.
+hint: >-
+  Resume the workflow execution when the OpenFaaS service works again.

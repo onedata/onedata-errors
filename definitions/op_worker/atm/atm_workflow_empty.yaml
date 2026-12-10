@@ -1,4 +1,5 @@
 id: atmWorkflowEmpty
+# Onezone accepts such a schema. Oneprovider does not execute it yet.
+class: UNIMPLEMENTED
 description: >-
-  Bad automation workflow: no lanes defined.
-http_code: 400
+  Cannot execute the automation workflow because it has no lanes.

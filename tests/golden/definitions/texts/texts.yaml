@@ -1,0 +1,11 @@
+id: texts
+class: INVALID_ARGUMENT
+args:
+  - name: path
+    type: FixtureNoJson
+    nullable: true
+    print_if_null: 'C:\dir "é’"'
+description: >-
+  The path "{path}" with a backslash \, "quotes", é and ’.
+hint: >-
+  Use "C:\other", é or ’.

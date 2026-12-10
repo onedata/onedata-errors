@@ -1,9 +1,9 @@
 id: atmTaskArgMappingFailed
+class: INVALID_ARGUMENT
 args:
   - name: argument
     type: Binary
   - name: specificError
     type: OnedataError
 description: >-
-  Failed to map automation task execution argument "{argument}": {specificError}
-http_code: 400
+  Could not map the automation task argument "{argument}": {specificError}

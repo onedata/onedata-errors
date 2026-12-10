@@ -1,4 +1,6 @@
 id: dirStatsDisabledForSpace
+class: FAILED_PRECONDITION
 description: >-
   Directory statistics collection is disabled for this space.
-http_code: 400
+hint: >-
+  Enable directory statistics for this space support in Onepanel.

@@ -1,8 +1,7 @@
 id: notAnAccessToken
+class: INVALID_ARGUMENT
 args:
   - name: received
     type: TokenType
 description: >-
-  Expected an access token, but received a(n) {received}.
-http_code: 400
-errno: EINVAL
+  The token is an {received}, not an access token.

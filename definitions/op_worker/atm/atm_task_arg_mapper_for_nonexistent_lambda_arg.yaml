@@ -1,7 +1,7 @@
 id: atmTaskArgMapperForNonexistentLambdaArg
+class: INVALID_ARGUMENT
 args:
   - name: argument
     type: Binary
 description: >-
-  Found an excessive argument mapper for nonexistent lambda argument: {argument}.
-http_code: 400
+  The task maps the argument "{argument}", which the lambda does not have.

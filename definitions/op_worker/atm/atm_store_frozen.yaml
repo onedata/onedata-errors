@@ -1,8 +1,7 @@
 id: atmStoreFrozen
+class: FAILED_PRECONDITION
 args:
   - name: atmStoreSchemaId
     type: Binary
 description: >-
-  Failed to perform operation on an automation store (schema ID: "{atmStoreSchemaId}")
-  as any modification is forbidden (frozen state).
-http_code: 403
+  Cannot modify the automation store "{atmStoreSchemaId}" while it is frozen.

@@ -1,5 +1,5 @@
 id: forbidden
+# TODO VFS-4985 split ERROR_FORBIDDEN into specific errors
+class: PERMISSION_DENIED
 description: >-
   You are not authorized to perform this operation.
-http_code: 403
-errno: EACCES

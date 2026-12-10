@@ -3,9 +3,10 @@ args:
   - name: error
     type: OnedataError
   - name: hostnames
-    type: Binaries
+    type:
+      List: Binary
 description: >-
-  Error on nodes {hostnames}: {error}
+  The operation failed on the nodes {hostnames}: {error}
 http_code: |
   -spec to_http_code(t()) -> od_error:http_code().
   to_http_code(?ERR_ON_NODES(Error, _)) ->

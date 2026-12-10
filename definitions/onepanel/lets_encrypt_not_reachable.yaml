@@ -1,4 +1,6 @@
 id: letsEncryptNotReachable
+class: UNAVAILABLE
 description: >-
-  Connection to the Let's Encrypt server failed.
-http_code: 503
+  Could not connect to the Let's Encrypt server.
+hint: >-
+  Retry the request later.

@@ -1,9 +1,10 @@
 id: cannotDeleteEntity
+class: INTERNAL
 args:
   - name: entityType
     type: GriEntityType
   - name: entityId
     type: Binary
 description: >-
-  Cannot delete {entityType}:{entityId}; failed to delete some dependent relations.
-http_code: 500
+  Could not delete the entity "{entityId}" of type "{entityType}" because some of its
+  relations could not be deleted.

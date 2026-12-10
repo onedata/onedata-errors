@@ -1,9 +1,11 @@
 id: atmOpenfaasQueryFailed
+class: UNAVAILABLE
 args:
   - name: reason
     type: Binary
     nullable: true
     print_if_null: no details available
 description: >-
-  Failed to query the OpenFaaS service: {reason}.
-http_code: 400
+  Could not query the OpenFaaS service: {reason}.
+hint: >-
+  Resume the workflow execution when the OpenFaaS service works again.

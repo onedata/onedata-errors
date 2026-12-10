@@ -1,5 +1,4 @@
 id: expectedHandshakeMessage
+class: FAILED_PRECONDITION
 description: >-
-  GraphSync error: handshake must be performed prior to any requests.
-http_code: 400
-errno: EPROTO
+  The Graph Sync handshake must be performed before any request.

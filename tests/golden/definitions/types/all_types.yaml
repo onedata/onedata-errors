@@ -1,0 +1,45 @@
+id: allTypes
+class: INVALID_ARGUMENT
+args:
+  - name: aaiService
+    type: AaiService
+  - name: aaiSubject
+    type: AaiSubject
+  - name: atmDataType
+    type: AtmDataType
+  - name: atmStoreType
+    type: AtmStoreType
+  - name: atmTaskArgumentValueBuilderType
+    type: AtmTaskArgumentValueBuilderType
+  - name: atom
+    type: Atom
+  - name: binary
+    type: Binary
+  - name: dnsServer
+    type: DnsServer
+  - name: errno
+    type: Errno
+  - name: griEntityType
+    type: GriEntityType
+  - name: integer
+    type: Integer
+  - name: inviteTokenType
+    type: InviteTokenType
+  - name: json
+    type: Json
+  - name: metricConfig
+    type: MetricConfig
+  - name: onedataError
+    type: OnedataError
+  - name: providerSupportStage
+    type: ProviderSupportStage
+  - name: storageSupportStage
+    type: StorageSupportStage
+  - name: tokenType
+    type: TokenType
+  - name: tscLayout
+    type: TscLayout
+  - name: unverifiedCaveat
+    type: UnverifiedCaveat
+description: >-
+  Every type: {aaiService}, {aaiSubject}, {atmDataType}, {atmStoreType}, {atmTaskArgumentValueBuilderType}, {atom}, {binary}, {dnsServer}, {errno}, {griEntityType}, {integer}, {inviteTokenType}, {json}, {metricConfig}, {onedataError}, {providerSupportStage}, {storageSupportStage}, {tokenType}, {tscLayout}, {unverifiedCaveat}.

@@ -1,8 +1,8 @@
 id: tokenServiceForbidden
+frozen: true
+class: PERMISSION_DENIED
 args:
   - name: service
     type: AaiService
 description: >-
-  The service "{service}" is forbidden for the token subject (creator).
-http_code: 400
-errno: EINVAL
+  The subject of the token cannot use the service "{service}".

@@ -1,0 +1,21 @@
+id: plain
+class: INVALID_ARGUMENT
+args:
+  - name: noJsonNotPrinted
+    type: FixtureNoJson
+  - name: noJsonValuePrinted
+    type: FixtureNoJson
+  - name: noJsonJsonPrinted
+    type: FixtureNoJsonJsonPrinted
+  - name: noJsonCodePrinted
+    type: FixtureNoJsonCodePrinted
+  - name: jsonNotPrinted
+    type: FixtureJson
+  - name: jsonValuePrinted
+    type: FixtureJson
+  - name: jsonJsonPrinted
+    type: FixtureJsonJsonPrinted
+  - name: jsonCodePrinted
+    type: FixtureJsonCodePrinted
+description: >-
+  Printed: {noJsonValuePrinted}, {noJsonJsonPrinted}, {noJsonCodePrinted}, {jsonValuePrinted}, {jsonJsonPrinted}, {jsonCodePrinted}.

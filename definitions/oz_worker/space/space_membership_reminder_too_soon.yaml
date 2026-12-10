@@ -1,0 +1,10 @@
+id: spaceMembershipReminderTooSoon
+class: FAILED_PRECONDITION
+args:
+  - name: spaceId
+    type: Binary
+  - name: reminderAllowedAt
+    type: Binary
+description: >-
+  Cannot send a reminder about the membership request to space "{spaceId}" before
+  {reminderAllowedAt}.

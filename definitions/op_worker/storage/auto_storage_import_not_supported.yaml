@@ -1,14 +1,15 @@
 id: autoStorageImportNotSupported
+class: UNIMPLEMENTED
 args:
   - name: storageId
     type: Binary
   - name: supportedStorages
-    type: Binaries
+    type:
+      List: Binary
   - name: supportedObjectStorages
-    type: Binaries
+    type:
+      List: Binary
 description: >-
-  Cannot configure auto storage import on the storage backend "{storageId}". 
-  This operation requires any of: [{supportedStorages}] storage backend with canonical path type and
-  for object storage (any of: {supportedObjectStorages}), it requires the block size set to 0.
-http_code: 400
-errno: EINVAL
+  Cannot configure auto storage import on the storage backend "{storageId}": it
+  requires one of the storage types {supportedStorages} with the canonical path type,
+  and for an object storage ({supportedObjectStorages}) a block size of 0.

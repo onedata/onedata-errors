@@ -1,0 +1,5 @@
+# The ids of removed errors. An id doesn't come back: a service of an older version
+# would decode it as the removed error.
+- atmTaskExecutionEnded
+- atmUnsupportedDataType
+- forbiddenWithHint

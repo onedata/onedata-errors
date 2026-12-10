@@ -1,0 +1,11 @@
+id: badValueOctalNotInRange
+class: INVALID_ARGUMENT
+args:
+  - name: key
+    type: Binary
+  - name: low
+    type: Binary
+  - name: high
+    type: Binary
+description: >-
+  Bad value: provided "{key}" must be an octal number between <{low}, {high}>.

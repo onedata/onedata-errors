@@ -1,5 +1,6 @@
 id: serviceUnavailable
+class: UNAVAILABLE
 description: >-
   The service required for this operation is currently unavailable (offline, unreachable, or disrupted).
-http_code: 503
-errno: EAGAIN
+hint: >-
+  Retry the request later.

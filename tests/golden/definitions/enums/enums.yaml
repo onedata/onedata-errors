@@ -1,0 +1,19 @@
+id: enums
+class: INVALID_ARGUMENT
+args:
+  - name: plain
+    type:
+      Enum: [onezone, oneprovider]
+  - name: reserved
+    type:
+      Enum: [begin, end]
+  - name: nullable
+    type:
+      Enum: [read, write]
+    nullable: true
+  - name: many
+    type:
+      List:
+        Enum: [posix, s3]
+description: >-
+  Enums: {plain}, {reserved}, {nullable}, {many}.

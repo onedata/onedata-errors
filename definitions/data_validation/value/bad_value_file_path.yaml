@@ -1,5 +1,4 @@
 id: badValueFilePath
+class: INVALID_ARGUMENT
 description: >-
   Bad value: provided file path is invalid.
-http_code: 400
-errno: EINVAL

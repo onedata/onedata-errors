@@ -1,0 +1,10 @@
+id: spaceMembershipRequestRecentlyRejected
+class: FAILED_PRECONDITION
+args:
+  - name: spaceId
+    type: Binary
+  - name: nextRequestAllowedAt
+    type: Binary
+description: >-
+  Cannot submit another membership request to space "{spaceId}" before
+  {nextRequestAllowedAt}, because the previous one was rejected.

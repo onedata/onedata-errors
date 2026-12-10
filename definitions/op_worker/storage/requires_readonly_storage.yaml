@@ -1,9 +1,8 @@
 id: requiresReadonlyStorage
+class: UNIMPLEMENTED
 args:
   - name: storageIdOrType
     type: Binary
 description: >-
-  Cannot apply for the storage backend "{storageIdOrType}".
-  This operation requires a readonly storage backend.
-http_code: 400
-errno: EINVAL
+  The operation requires a readonly storage backend, and the storage backend
+  "{storageIdOrType}" is not readonly.

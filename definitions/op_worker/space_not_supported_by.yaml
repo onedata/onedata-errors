@@ -1,10 +1,11 @@
 id: spaceNotSupportedBy
+class: NOT_FOUND
 args:
   - name: spaceId
     type: Binary
   - name: providerId
     type: Binary
 description: >-
-  Specified space: "{spaceId}" is not supported by provider "{providerId}".
-http_code: 400
-errno: EINVAL
+  The space "{spaceId}" is not supported by the Oneprovider "{providerId}".
+hint: >-
+  If the space exists, send the request to a Oneprovider that supports it.

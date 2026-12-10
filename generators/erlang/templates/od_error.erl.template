@@ -33,7 +33,7 @@
 
 {errno_type}
 
--type ctx() :: #od_error_ctx{{}}.
+-type ctx() :: #od_error_ctx{}.
 
 -export_type([http_code/0, errno/0, ctx/0]).
 
@@ -86,7 +86,7 @@
 %% Returns POSIX errno associated with the error.
 %% @end
 %%--------------------------------------------------------------------
--callback to_errno(error()) -> false | {{true, errno()}}.
+-callback to_errno(error()) -> false | {true, errno()}.
 
 
 %%%===================================================================
@@ -118,7 +118,7 @@
 %%--------------------------------------------------------------------
 -spec build_ctx(module(), integer()) -> ctx().
 build_ctx(Module, Line) ->
-    #od_error_ctx{{
+    #od_error_ctx{
         onedata_errors_revision = onedata_errors_revision(),
         module = str_utils:to_binary(Module),
         line = Line,
@@ -128,7 +128,7 @@ build_ctx(Module, Line) ->
         service_domain = to_binary_if_defined(get_env(onedata_service_domain)),
         service_release_version = to_binary_if_defined(get_env(onedata_service_release_version)),
         service_build_version = to_binary_if_defined(get_env(onedata_service_build_version))
-    }}.
+    }.
 
 
 -spec ctx_to_json
@@ -136,7 +136,7 @@ build_ctx(Module, Line) ->
     (ctx()) -> json_utils:json_map().
 ctx_to_json(undefined) ->
     null;
-ctx_to_json(#od_error_ctx{{
+ctx_to_json(#od_error_ctx{
     onedata_errors_revision = Version,
     module = Module,
     line = Line, 
@@ -147,12 +147,12 @@ ctx_to_json(#od_error_ctx{{
     service_release_version = ServiceReleaseVersion,
     service_build_version = ServiceBuildVersion,
     unknown_fields = UnknownFields
-}}) ->
-    KnownValues = #{{
+}) ->
+    KnownValues = #{
         <<"onedataErrorsRevision">> => utils:undefined_to_null(Version),
         <<"module">> => utils:undefined_to_null(Module),
         <<"line">> => utils:undefined_to_null(Line), 
-        <<"timestamp">> => utils:undefined_to_null(Timestamp),
+        <<"timestamp">> => timestamp_to_json(Timestamp),
         <<"service">> => case Service of
             undefined -> null;
             _ -> onedata:service_shortname(Service)
@@ -161,7 +161,7 @@ ctx_to_json(#od_error_ctx{{
         <<"serviceDomain">> => utils:undefined_to_null(ServiceDomain),
         <<"serviceReleaseVersion">> => utils:undefined_to_null(ServiceReleaseVersion),
         <<"serviceBuildVersion">> => utils:undefined_to_null(ServiceBuildVersion)
-    }},
+    },
     % Preserve any unknown fields that might be present
     maps:merge(UnknownFields, KnownValues).
 
@@ -180,21 +180,59 @@ ctx_from_json(Json) ->
     ],
     UnknownFields = maps:without(KnownKeys, Json),
 
-    #od_error_ctx{{
+    #od_error_ctx{
         onedata_errors_revision = get_json_value_or_undefined(<<"onedataErrorsRevision">>, Json),
         module = get_json_value_or_undefined(<<"module">>, Json),
         line = get_json_value_or_undefined(<<"line">>, Json),
-        timestamp = get_json_value_or_undefined(<<"timestamp">>, Json),
-        service = case maps:get(<<"service">>, Json, null) of
-            null -> undefined;
-            Service -> onedata:service_by_shortname(Service)
-        end,
+        timestamp = timestamp_from_json(maps:get(<<"timestamp">>, Json, null)),
+        service = service_from_json(maps:get(<<"service">>, Json, null)),
         service_id = get_json_value_or_undefined(<<"serviceId">>, Json),
         service_domain = get_json_value_or_undefined(<<"serviceDomain">>, Json),
         service_release_version = get_json_value_or_undefined(<<"serviceReleaseVersion">>, Json),
         service_build_version = get_json_value_or_undefined(<<"serviceBuildVersion">>, Json),
         unknown_fields = UnknownFields
-    }}.
+    }.
+
+
+%% @private
+-spec service_from_json(json_utils:json_term()) -> undefined | onedata:service().
+service_from_json(null) ->
+    undefined;
+service_from_json(Shortname) ->
+    try
+        onedata:service_by_shortname(Shortname)
+    catch _:_ ->
+        % a service that only a newer peer knows leaves the error recognized, without it
+        undefined
+    end.
+
+
+%% @private
+-spec timestamp_to_json(undefined | time:millis() | binary()) -> null | binary().
+timestamp_to_json(undefined) ->
+    null;
+timestamp_to_json(Timestamp) when is_binary(Timestamp) ->
+    % a service older than 26.0 keeps a newer peer's text as it came, and may have stored it
+    Timestamp;
+timestamp_to_json(Timestamp) ->
+    % ISO 8601 in UTC, to the millisecond: 2026-11-12T15:31:13.482Z
+    time:millis_to_iso8601(Timestamp).
+
+
+%% @private
+-spec timestamp_from_json(json_utils:json_term()) -> undefined | time:millis().
+timestamp_from_json(Timestamp) when is_integer(Timestamp) ->
+    % a service older than 26.0 sends the milliseconds as a number
+    Timestamp;
+timestamp_from_json(Timestamp) when is_binary(Timestamp) ->
+    try
+        time:iso8601_to_millis(Timestamp)
+    catch _:_ ->
+        % a time it can't read leaves the error recognized, without its time
+        undefined
+    end;
+timestamp_from_json(_) ->
+    undefined.
 
 
 %% @private

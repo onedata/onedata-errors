@@ -1,9 +1,9 @@
 id: badVersion
+class: INVALID_ARGUMENT
 args:
   - name: supportedVersions
-    type: Binaries
+    type:
+      List: Binary
     # note: those are binaries in case of cdmi but ints for graph sync
 description: >-
-  GraphSync error: bad protocol version; supported versions: {supportedVersions}.
-http_code: 400
-errno: EINVAL
+  The protocol version is not supported; supported versions: {supportedVersions}.

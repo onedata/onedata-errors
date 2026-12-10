@@ -1,8 +1,7 @@
 id: badValueInviteType
+class: INVALID_ARGUMENT
 args:
   - name: key
     type: Binary
 description: >-
   Bad value: provided "{key}" must be a valid invite type.
-http_code: 400
-errno: EINVAL

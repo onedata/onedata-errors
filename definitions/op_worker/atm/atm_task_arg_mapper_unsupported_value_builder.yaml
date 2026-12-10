@@ -1,10 +1,11 @@
 id: atmTaskArgMapperUnsupportedValueBuilder
+class: INVALID_ARGUMENT
 args:
   - name: type
     type: AtmTaskArgumentValueBuilderType
   - name: supported
-    type: AtmTaskArgumentValueBuilderTypes
+    type:
+      List: AtmTaskArgumentValueBuilderType
 description: >-
-  Bad automation task argument value builder: type "{type}" not supported
-  - must be one of: {supported}.
-http_code: 400
+  The task argument value builder type "{type}" is not one of the supported types:
+  {supported}.

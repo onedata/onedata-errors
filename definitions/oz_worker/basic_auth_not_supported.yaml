@@ -1,5 +1,5 @@
 id: basicAuthNotSupported
+class: UNIMPLEMENTED
 description: >-
-  Basic auth (username & password authentication) is not supported 
-  by this Onezone service.
-http_code: 400
+  This Onezone service does not support basic authentication (with username and
+  password).

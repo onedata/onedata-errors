@@ -1,4 +1,4 @@
 id: protectedGroup
+class: FAILED_PRECONDITION
 description: >-
-  Specified group is protected and cannot be deleted.
-http_code: 403
+  Cannot perform the operation on a protected group.
